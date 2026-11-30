@@ -7,6 +7,7 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Fs from "node:fs/promises"
+import { createRequire } from "node:module"
 import * as Path from "node:path"
 import * as Agent from "./Agent.ts"
 import * as Cache from "./Cache.ts"
@@ -14,7 +15,12 @@ import * as Config from "./Config.ts"
 import { atomicWrite } from "./internal/FsSafe.ts"
 import * as Repository from "./internal/Repository.ts"
 
-const VERSION = "0.1.0"
+// Resolve the package above the format marker in dist/cjs, including in an uninstalled checkout.
+const { version: VERSION } = createRequire(new URL("../package.json", import.meta.url))(
+  "smithers-comments/package.json"
+) as {
+  readonly version: string
+}
 
 const HELP_TEXT = `smithers-comments v${VERSION} — Agentic comment workflows powered by Smithers
 

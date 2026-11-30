@@ -5,6 +5,7 @@ import * as Os from "node:os"
 import * as Path from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
+import manifest from "../package.json" with { type: "json" }
 
 const execFileAsync = promisify(execFile)
 const binPath = fileURLToPath(new URL("../bin/smithers-comments.mjs", import.meta.url))
@@ -39,14 +40,14 @@ describe("CLI E2E", () => {
     try {
       const help = await runBin(["--help"], tmp)
       expect(help.exitCode).toBe(0)
-      expect(help.stdout).toContain("smithers-comments")
+      expect(help.stdout).toContain(`smithers-comments v${manifest.version}`)
       expect(help.stdout).toContain("check")
       expect(help.stdout).toContain("extract")
       expect(help.stdout).toContain("render")
 
       const ver = await runBin(["--version"], tmp)
       expect(ver.exitCode).toBe(0)
-      expect(ver.stdout.trim()).toMatch(/^\d+\.\d+\.\d+/)
+      expect(ver.stdout.trim()).toBe(manifest.version)
 
       const badCmd = await runBin(["unknown-subcommand"], tmp)
       expect(badCmd.exitCode).toBe(2)
