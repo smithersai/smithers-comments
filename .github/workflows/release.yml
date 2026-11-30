@@ -1,0 +1,55 @@
+name: Release smithers-comments
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Package version on main to publish
+        required: true
+        type: string
+      tag:
+        description: npm distribution tag
+        type: choice
+        options: [next, latest]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check && pnpm circular && pnpm test
+      - name: Pack the verified release
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+        run: |
+          node -e 'if (require("./package.json").version !== process.env.EXPECTED_VERSION) process.exit(1)'
+          pnpm pack --out "${RUNNER_TEMP}/smithers-comments.tgz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: ${{ runner.temp }}/smithers-comments.tgz
+  publish:
+    needs: verify
+    environment: npm-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+      - name: Publish with npm provenance
+        env:
+          DIST_TAG: ${{ inputs.tag }}
+        run: npm publish ./smithers-comments.tgz --access public --provenance --tag "$DIST_TAG" --ignore-scripts

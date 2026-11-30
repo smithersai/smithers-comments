@@ -1,0 +1,8 @@
+allowBuilds:
+  esbuild: true
+  dprint: false
+  core-js: false
+  playwright: false
+  sharp: false
+  unrs-resolver: false
+  workerd: false
