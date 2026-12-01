@@ -295,6 +295,35 @@ export const fixPrompt = (req: ValidationRequest, diagnostics: ReadonlyArray<Dia
     ...diagnostics.map((d) => `- [${d.code}] ${d.message}`)
   ].join("\n")
 
+const extractJsonCandidate = (reply: string): unknown => {
+  const trimmed = reply.trim()
+  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+    try {
+      return JSON.parse(trimmed)
+    } catch {
+      // Fall through to fenced or substring extraction
+    }
+  }
+  const fencedMatches = [...reply.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)]
+  for (let i = fencedMatches.length - 1; i >= 0; i--) {
+    const block = fencedMatches[i]?.[1]?.trim()
+    if (!block) continue
+    try {
+      return JSON.parse(block)
+    } catch {
+      // Try earlier fence or brace slice
+    }
+  }
+  const start = reply.indexOf("{")
+  const end = reply.lastIndexOf("}")
+  if (start === -1 || end <= start) return undefined
+  try {
+    return JSON.parse(reply.slice(start, end + 1))
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Parses a raw JSON or fenced model reply into a ValidationResponse.
  *
@@ -302,15 +331,7 @@ export const fixPrompt = (req: ValidationRequest, diagnostics: ReadonlyArray<Dia
  * @category prompts
  */
 export const parseAgentReply = (req: ValidationRequest, reply: string): ValidationResponse | undefined => {
-  const start = reply.indexOf("{")
-  const end = reply.lastIndexOf("}")
-  if (start === -1 || end <= start) return undefined
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(reply.slice(start, end + 1))
-  } catch {
-    return undefined
-  }
+  const parsed = extractJsonCandidate(reply)
   if (typeof parsed !== "object" || parsed === null) return undefined
   const obj = parsed as { readonly ok?: unknown; readonly diagnostics?: unknown; readonly suggestedBody?: unknown }
   if (typeof obj.ok !== "boolean") return undefined
@@ -376,6 +397,9 @@ const runAgentCommand = (options: CommandAgentOptions, prompt: string): Effect.E
       else finish(Effect.fail(new AgentError({ message: `Agent command exited ${code}: ${stderr.trim()}` })))
     })
 
+    child.stdin.on("error", () => {
+      // Ignore EPIPE when the subprocess exits or fails to spawn before consuming stdin
+    })
     child.stdin.end(prompt)
     return Effect.sync(() => {
       clearTimeout(timer)

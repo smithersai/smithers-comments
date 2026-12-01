@@ -529,6 +529,19 @@ export const runCheckRepository = (options: {
     }
   })
 
+const STAGE1_DIAGNOSTIC_CODES = new Set([
+  "stray-inline-comment",
+  "dangling-anchor",
+  "ambiguous-anchor",
+  "stale-code-hash",
+  "empty-comment",
+  "empty-todo",
+  "broken-ref",
+  "malformed-param",
+  "stale-param",
+  "multiline-inline"
+])
+
 /**
  * Runs the agentic repair and re-anchoring workflow across a repository.
  *
@@ -623,9 +636,15 @@ export const runFixRepository = (options: {
         const reanchored = Repair.reanchorSidecar(scRel, sidecar, source, language)
         allEdits.push(...reanchored.edits)
 
-        const stage1 = Validator.validateStructuralExternal(source, relPath, reanchored.doc, config)
+        const missingRefPaths = config.checkRefs
+          ? yield* collectMissingRefPaths(cwd, relPath, reanchored.doc.entries).pipe(
+            Effect.mapError((e) => new Error(e.message))
+          )
+          : undefined
+        const stage1 = Validator.validateStructuralExternal(source, relPath, reanchored.doc, config, missingRefPaths)
         const diagsById = new Map<string, Array<Validator.Diagnostic>>()
-        for (const d of [...stage1.diagnostics, ...fileDiags]) {
+        const semanticDiags = fileDiags.filter((d) => !STAGE1_DIAGNOSTIC_CODES.has(d.code))
+        for (const d of [...stage1.diagnostics, ...semanticDiags]) {
           if (d.severity !== "error" || !d.commentId) continue
           const arr = diagsById.get(d.commentId) ?? []
           arr.push(d)

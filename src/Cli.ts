@@ -107,6 +107,18 @@ const parseArgs = (
       i++
       continue
     }
+    const eqIndex = token.indexOf("=")
+    if (eqIndex > 0) {
+      const name = token.slice(0, eqIndex)
+      const value = token.slice(eqIndex + 1)
+      if (VALUE_FLAGS.has(name)) {
+        if (value.length === 0) {
+          return { ok: false, error: `Missing value for flag ${name}` }
+        }
+        flags.set(name, value)
+        continue
+      }
+    }
     if (BOOL_FLAGS.has(token)) {
       flags.set(token, true)
       continue
@@ -121,6 +133,51 @@ const parseArgs = (
   return { ok: true, args: { command, positionals, flags } }
 }
 
+const splitCommandLine = (input: string): Array<string> => {
+  const parts: Array<string> = []
+  let current = ""
+  let quote: "'" | "\"" | "" = ""
+  let hasToken = false
+
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i]!
+    if (quote !== "") {
+      if (quote === "\"" && ch === "\\" && i + 1 < input.length) {
+        current += input[++i]!
+        continue
+      }
+      if (ch === quote) {
+        quote = ""
+        continue
+      }
+      current += ch
+      continue
+    }
+    if (ch === "\\" && i + 1 < input.length) {
+      current += input[++i]!
+      hasToken = true
+      continue
+    }
+    if (ch === "'" || ch === "\"") {
+      quote = ch
+      hasToken = true
+      continue
+    }
+    if (/\s/.test(ch)) {
+      if (hasToken) {
+        parts.push(current)
+        current = ""
+        hasToken = false
+      }
+      continue
+    }
+    current += ch
+    hasToken = true
+  }
+  if (hasToken) parts.push(current)
+  return parts
+}
+
 const selectAgentLayer = (
   engine: Config.AgentEngine,
   cwd: string
@@ -132,10 +189,12 @@ const selectAgentLayer = (
   if (engine === "heuristic") return { ok: true, layer: Agent.heuristicLayer }
   const cmd = process.env.SMITHERS_COMMENTS_AGENT_CMD?.trim()
   if (cmd && cmd.length > 0) {
-    const parts = cmd.split(/\s+/)
-    return {
-      ok: true,
-      layer: Agent.commandAgentLayer({ command: parts[0]!, args: parts.slice(1), cwd })
+    const parts = splitCommandLine(cmd)
+    if (parts.length > 0) {
+      return {
+        ok: true,
+        layer: Agent.commandAgentLayer({ command: parts[0]!, args: parts.slice(1), cwd })
+      }
     }
   }
   return {

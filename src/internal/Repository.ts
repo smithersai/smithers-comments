@@ -206,6 +206,7 @@ export const collectMissingRefPaths = (
   comments: ReadonlyArray<{ readonly body: string }>
 ): Effect.Effect<Set<string>, RepositoryError> =>
   io("check refs", filePath, async () => {
+    const root = Path.resolve(cwd)
     const missing = new Set<string>()
     const checked = new Set<string>()
     for (const c of comments) {
@@ -214,8 +215,16 @@ export const collectMissingRefPaths = (
         const { path: targetPath } = DocTags.splitPathRef(ref)
         if (checked.has(targetPath)) continue
         checked.add(targetPath)
-        const resolved = Path.resolve(cwd, Path.dirname(filePath), targetPath)
-        const ok = await Fs.access(resolved).then(() => true, () => false)
+        const resolved = Path.resolve(root, Path.dirname(filePath), targetPath)
+        const rel = posix(Path.relative(root, resolved))
+        if (!safeRelative(rel)) {
+          missing.add(targetPath)
+          continue
+        }
+        const ok = await confinedPath(root, rel).then(
+          (safeTarget) => Fs.access(safeTarget).then(() => true, () => false),
+          () => false
+        )
         if (!ok) missing.add(targetPath)
       }
     }

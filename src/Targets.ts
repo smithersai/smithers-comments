@@ -6,6 +6,17 @@
 
 import { Smithers } from "@smthrs/targets"
 import type { Mode } from "./Config.ts"
+import { posix, safeRelative } from "./internal/FsSafe.ts"
+
+const shellQuote = (value: string): string => `'${value.replace(/'/g, "'\\''")}'`
+
+const assertSafeDir = (field: string, value: string): string => {
+  const trimmed = value.trim()
+  if (!safeRelative(trimmed)) {
+    throw new RangeError(`${field} must be a safe repo-relative path: ${value}`)
+  }
+  return posix(trimmed)
+}
 
 /**
  * Options configuring generated Smithers PACKAGE.ts comment targets.
@@ -30,10 +41,13 @@ export interface CommentTargetsOptions {
  */
 export const targets = (options: CommentTargetsOptions = {}) => {
   const mode = options.mode ?? "inline"
-  const commentsDir = options.commentsDir ?? ".comments"
+  if (mode !== "inline" && mode !== "external") {
+    throw new RangeError(`mode must be "inline" or "external": ${String(mode)}`)
+  }
+  const commentsDir = assertSafeDir("commentsDir", options.commentsDir ?? ".comments")
   const include = options.include ?? ["src/**/*"]
   const exclude = options.exclude ?? ["**/node_modules/**", "**/.git/**", "**/dist/**"]
-  const virtualOutDir = options.virtualOutDir ?? ".smithers/comments-view"
+  const virtualOutDir = assertSafeDir("virtualOutDir", options.virtualOutDir ?? ".smithers/comments-view")
   const cwd = options.cwd ?? "."
 
   const sources = Smithers.Filegroup({
@@ -47,12 +61,14 @@ export const targets = (options: CommentTargetsOptions = {}) => {
   })
 
   const lint = Smithers.Shell.Test({
-    shell: `smithers-comments check --mode ${mode} --dir ${commentsDir}`,
+    shell: `smithers-comments check --mode ${shellQuote(mode)} --dir ${shellQuote(commentsDir)}`,
     data: [sources, sidecars]
   })
 
   const virtualFiles = Smithers.Generate({
-    command: `smithers-comments render --mode ${mode} --dir ${commentsDir} --out ${virtualOutDir}`,
+    command: `smithers-comments render --mode ${shellQuote(mode)} --dir ${shellQuote(commentsDir)} --out ${
+      shellQuote(virtualOutDir)
+    }`,
     data: [sources, sidecars],
     changes: [`${virtualOutDir}/**`]
   })

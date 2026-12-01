@@ -26,7 +26,7 @@ jobs:
           node-version-file: .node-version
       - uses: pnpm/action-setup@v4
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check && pnpm circular && pnpm test
+      - run: pnpm check && pnpm circular && pnpm lint && pnpm test
       - name: Check the requested release version
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -35,6 +35,12 @@ jobs:
           node -e 'if (require("./package.json").version !== process.env.EXPECTED_VERSION) process.exit(1)'
       - name: Pack the verified release
         run: pnpm pack --out "${RUNNER_TEMP}/smithers-comments.tgz"
+      - name: Verify built ESM, CJS, and CLI entrypoints
+        run: |
+          node -e 'import("./dist/esm/index.js").then((m) => { if (typeof m.targets !== "function") process.exit(1) })'
+          node -e 'const m = require("./dist/cjs/index.js"); if (typeof m.targets !== "function") process.exit(1)'
+          node -e 'import("./dist/esm/Cli.js").then((m) => m.runCliMain(["--version"], process.cwd())).then((c) => process.exit(c))'
+          node -e 'const m = require("./dist/cjs/Cli.js"); m.runCliMain(["--version"], process.cwd()).then((c) => process.exit(c))'
       - uses: actions/upload-artifact@v4
         with:
           name: package

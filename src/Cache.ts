@@ -131,10 +131,11 @@ export const fileCacheLayer = (cacheFilePath: string): Layer.Layer<CommentCacheS
         try: () => Fs.readFile(cacheFilePath, "utf8"),
         catch: (cause) => cause
       }).pipe(
-        Effect.catch((cause) => {
-          if (isMissing(cause)) return Effect.succeed<string | undefined>(undefined)
-          return Effect.succeed<string | undefined>(undefined)
-        })
+        Effect.catch((cause) =>
+          isMissing(cause)
+            ? Effect.succeed<string | undefined>(undefined)
+            : Effect.logWarning("Failed to read comments cache", cause).pipe(Effect.as(undefined))
+        )
       )
 
       if (raw !== undefined) {
