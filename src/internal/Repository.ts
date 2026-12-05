@@ -215,6 +215,10 @@ export const collectMissingRefPaths = (
         const { path: targetPath } = DocTags.splitPathRef(ref)
         if (checked.has(targetPath)) continue
         checked.add(targetPath)
+        if (Path.isAbsolute(targetPath) || /^[A-Za-z]:/.test(targetPath)) {
+          missing.add(targetPath)
+          continue
+        }
         const resolved = Path.resolve(root, Path.dirname(filePath), targetPath)
         const rel = posix(Path.relative(root, resolved))
         if (!safeRelative(rel)) {

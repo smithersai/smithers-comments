@@ -295,13 +295,57 @@ export const fixPrompt = (req: ValidationRequest, diagnostics: ReadonlyArray<Dia
     ...diagnostics.map((d) => `- [${d.code}] ${d.message}`)
   ].join("\n")
 
+const scanBalancedJsonObjects = (text: string): Array<unknown> => {
+  const candidates: Array<unknown> = []
+  let i = 0
+  while (i < text.length) {
+    if (text[i] !== "{") {
+      i++
+      continue
+    }
+    let depth = 0
+    let inString = false
+    let escaped = false
+    let matched = false
+    for (let j = i; j < text.length; j++) {
+      const ch = text[j]!
+      if (inString) {
+        if (escaped) escaped = false
+        else if (ch === "\\") escaped = true
+        else if (ch === "\"") inString = false
+        continue
+      }
+      if (ch === "\"") {
+        inString = true
+        continue
+      }
+      if (ch === "{") depth++
+      else if (ch === "}") {
+        depth--
+        if (depth === 0) {
+          try {
+            candidates.push(JSON.parse(text.slice(i, j + 1)))
+            i = j + 1
+            matched = true
+          } catch {
+            // Not valid JSON from this opening brace; advance past it and continue scanning
+          }
+          break
+        }
+      }
+    }
+    if (!matched) i++
+  }
+  return candidates
+}
+
 const extractJsonCandidate = (reply: string): unknown => {
   const trimmed = reply.trim()
   if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
     try {
       return JSON.parse(trimmed)
     } catch {
-      // Fall through to fenced or substring extraction
+      // Fall through to fenced or balanced-brace extraction
     }
   }
   const fencedMatches = [...reply.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)]
@@ -311,17 +355,21 @@ const extractJsonCandidate = (reply: string): unknown => {
     try {
       return JSON.parse(block)
     } catch {
-      // Try earlier fence or brace slice
+      // Try earlier fence or balanced brace scan
     }
   }
-  const start = reply.indexOf("{")
-  const end = reply.lastIndexOf("}")
-  if (start === -1 || end <= start) return undefined
-  try {
-    return JSON.parse(reply.slice(start, end + 1))
-  } catch {
-    return undefined
+  const candidates = scanBalancedJsonObjects(reply)
+  for (let i = candidates.length - 1; i >= 0; i--) {
+    const candidate = candidates[i]
+    if (
+      typeof candidate === "object" &&
+      candidate !== null &&
+      typeof (candidate as { readonly ok?: unknown }).ok === "boolean"
+    ) {
+      return candidate
+    }
   }
+  return candidates[candidates.length - 1]
 }
 
 /**

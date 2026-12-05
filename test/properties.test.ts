@@ -207,4 +207,46 @@ describe("Property tests", () => {
       const b = yield* VirtualFile.projectFile(code, doc, "src/det.ts")
       expect(a).toEqual(b)
     }))
+
+  it("Cache.computeCacheKey is invariant to object key insertion order and sensitive to every input field", () => {
+    const base: Cache.CacheKeyInput = {
+      path: "src/auth/token.ts",
+      language: "c-style",
+      mode: "external",
+      commentId: "verify-token",
+      commentStyle: "doc",
+      commentBody: "Rejects tokens signed before key rotation.",
+      anchoredCodeRegion: "export function verifyToken(raw: string) { return raw.length > 0 }",
+      rubric: "Explain invariants and non-obvious edge cases.",
+      modelId: "heuristic-v1"
+    }
+    const reordered: Cache.CacheKeyInput = {
+      modelId: base.modelId,
+      rubric: base.rubric,
+      anchoredCodeRegion: base.anchoredCodeRegion,
+      commentBody: base.commentBody,
+      commentStyle: base.commentStyle,
+      commentId: base.commentId,
+      mode: base.mode,
+      language: base.language,
+      path: base.path
+    }
+    const baseKey = Cache.computeCacheKey(base)
+    expect(Cache.computeCacheKey(reordered)).toBe(baseKey)
+
+    const mutations: ReadonlyArray<Cache.CacheKeyInput> = [
+      { ...base, path: "src/auth/other.ts" },
+      { ...base, language: "hash" },
+      { ...base, mode: "inline" },
+      { ...base, commentId: "verify-token-2" },
+      { ...base, commentStyle: "line" },
+      { ...base, commentBody: `${base.commentBody} ` },
+      { ...base, anchoredCodeRegion: `${base.anchoredCodeRegion}\n` },
+      { ...base, rubric: `${base.rubric}!` },
+      { ...base, modelId: "smithers-v2" }
+    ]
+    const keys = new Set(mutations.map(Cache.computeCacheKey))
+    expect(keys.has(baseKey)).toBe(false)
+    expect(keys.size).toBe(mutations.length)
+  })
 })

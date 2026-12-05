@@ -54,11 +54,22 @@ import {
   - `{ readonly kind: "pattern"; readonly pattern: string }`
 - `Anchor.ResolvedAnchor` — `{ readonly line: number; readonly codeRegion: string; readonly codeHash: string }`
 - `Anchor.AnchorError` — `Schema.TaggedError("smithers-comments/AnchorError")` with `reason: "dangling-anchor" | "ambiguous-anchor"`
-- `Anchor.extractSymbols(source: string, language: Lexer.LanguageFamily): ReadonlyArray<{ name: string; line: number; params: ReadonlyArray<string> }>`
+- `Anchor.SourceIndex` — precomputed single-pass line and symbol index returned by `Anchor.indexSource(source, language)`.
+- `Anchor.extractSymbols(source: string, language: Lexer.LanguageFamily): ReadonlyArray<{ name: string; line: number; params: ReadonlyArray<string>; callable: boolean; paramsComplete: boolean }>`
 - `Anchor.computeCodeHash(codeRegion: string): string` — returns 8 lowercase hex characters.
 - `Anchor.extractCodeRegion(source: string, line: number, placement: Sidecar.Placement): string`
+- `Anchor.resolveAnchorSync(source: string, language: Lexer.LanguageFamily, anchor: AnchorSpec, placement: Sidecar.Placement, lineHint?: number)` — synchronous tagged result (`{ ok: true; value } | { ok: false; error }`).
+- `Anchor.resolveAnchorIndexed(index: SourceIndex, anchor: AnchorSpec, placement: Sidecar.Placement, lineHint?: number)` — resolves an anchor against a precomputed `SourceIndex`.
 - `Anchor.resolveAnchor(source: string, language: Lexer.LanguageFamily, anchor: AnchorSpec, placement: Sidecar.Placement, lineHint?: number): Effect.Effect<ResolvedAnchor, AnchorError>`
+- `Anchor.inferAnchorIndexed(index: SourceIndex, comment: Lexer.LexedComment)` — infers an anchor against a precomputed `SourceIndex`.
 - `Anchor.inferAnchor(source: string, language: Lexer.LanguageFamily, comment: Lexer.LexedComment): { anchor: AnchorSpec; line: number; placement: Sidecar.Placement; codeHash: string }`
+
+## `Extract`
+
+- `Extract.ExtractFileResult` — `{ sourcePath, sidecarPath, cleanCode, sidecar, commentsExtracted, pragmasPreserved }`
+- `Extract.ExtractReport` — `{ commentsDir, dryRun, filesProcessed, commentsExtracted, pragmasPreserved, sidecarsWritten }`
+- `Extract.extractFile(source: string, relPath: string, config: Config.CommentsConfig): ExtractFileResult` — strips non-pragma comments and builds an anchored `SidecarDocument`.
+- `Extract.writeExtractedFile(cwd: string, result: ExtractFileResult, existingSidecar: Sidecar.SidecarDocument | undefined, dryRun: boolean): Effect.Effect<boolean, Flows.RepositoryError>` — merges entries and atomically writes the sidecar and stripped source with rollback on failure.
 
 ## `Sidecar`
 
@@ -76,6 +87,8 @@ import {
 - `VirtualFile.VirtualFile` — `{ path, content, digest, sourceDigest, commentsDigest, injectedCount, lineMap }`
 - `VirtualFile.VirtualFileTree` — `{ files: ReadonlyMap<string, VirtualFile>; treeDigest: string }`
 - `VirtualFile.VirtualFileProjectionError` — `Schema.TaggedError("smithers-comments/VirtualFileProjectionError")`
+- `VirtualFile.renderCommentLines(filePath: string, language: Lexer.LanguageFamily, style: Lexer.CommentStyle, body: string, trailing?: boolean): Array<string>`
+- `VirtualFile.projectFileSync(source: string, sidecar: Sidecar.SidecarDocument | undefined, filePath: string, options?: { onUnresolved?: "fail" | "skip" }): SyncProjection`
 - `VirtualFile.projectFile(source: string, sidecar: Sidecar.SidecarDocument | undefined, filePath: string, options?: { onUnresolved?: "fail" | "skip" }): Effect.Effect<VirtualFile, VirtualFileProjectionError>`
 - `VirtualFile.projectTree(sources: ReadonlyMap<string, string>, sidecars: ReadonlyMap<string, Sidecar.SidecarDocument>, options?: { onUnresolved?: "fail" | "skip" }): Effect.Effect<VirtualFileTree, VirtualFileProjectionError>`
 - `VirtualFile.materializeTree(tree: VirtualFileTree, outDir: string, options?: { check?: boolean }): Effect.Effect<{ written: ReadonlyArray<string>; drifted: ReadonlyArray<string> }, VirtualFileProjectionError>`
@@ -93,10 +106,14 @@ import {
 
 - `Agent.ValidationRequest` — `{ path, language, commentId, commentStyle, commentBody, anchoredCodeRegion, rubric, modelId }`
 - `Agent.ValidationResponse` — `{ ok: boolean; diagnostics: ReadonlyArray<Validator.Diagnostic>; suggestedBody?: string }`
+- `Agent.CommandAgentOptions` — `{ command, args?, cwd?, timeoutMs? }`
 - `Agent.AgentError` — `Schema.TaggedError("smithers-comments/AgentError")`
 - `Agent.AgentValidator` — Effect `Context.Service` with `validate(req)` and `fix(req, diagnostics)`.
+- `Agent.validationPrompt(req: ValidationRequest): string` and `Agent.fixPrompt(req: ValidationRequest, diagnostics: ReadonlyArray<Validator.Diagnostic>): string`
+- `Agent.parseAgentReply(req: ValidationRequest, reply: string): ValidationResponse | undefined`
 - `Agent.heuristicLayer: Layer.Layer<AgentValidator>` — zero-network deterministic semantic validator.
 - `Agent.noopLayer: Layer.Layer<AgentValidator>` — approves all structurally valid comments without semantic inspection.
+- `Agent.commandAgentLayer(options: CommandAgentOptions): Layer.Layer<AgentValidator>` — live CLI-backed validator that writes prompts to stdin and parses JSON verdicts from stdout.
 
 ## `Validator`
 
@@ -109,16 +126,20 @@ import {
 
 Real `@smthrs/flows` (`Action.make`, `Flow.make`, `Interpreter.layer`) durable workflows:
 
+- `Flows.LookupVerdictAction` / `Flows.StoreVerdictAction` — Smithers `Action`s reading and persisting verdicts in `CommentCacheStore`.
 - `Flows.CheckCommentAction` — Smithers `Action` validating one comment via `AgentValidator`.
 - `Flows.FixCommentAction` — Smithers `Action` fixing one comment via `AgentValidator`.
-- `Flows.CheckFileFlow` — Smithers `Flow` running structural checks + cache lookup + `CheckCommentAction` on misses.
-- `Flows.FixFileFlow` — Smithers `Flow` running checks + `FixCommentAction` on failing comments.
+- `Flows.ProjectTreeAction` — Smithers `Action` projecting a `VirtualFileTree`.
+- `Flows.CheckFileFlow` — Smithers `Flow` running cache lookup + `CheckCommentAction` on misses + cache persistence.
+- `Flows.FixFileFlow` — Smithers `Flow` running `FixCommentAction` on failing comments.
 - `Flows.RenderVirtualFlow` — Smithers `Flow` projecting a `VirtualFileTree`.
 - `Flows.makeFlowLayer(...)` — registers all comment flows and action implementations into a Smithers `Interpreter.layer`.
+- `Flows.discoverSources(cwd, config, explicitPaths?)` — discovers repository source files matching `include`/`exclude` globs.
 - `Flows.runCheckRepository(options)` — runs the full check workflow across a repository, returning `CheckReport`.
 - `Flows.runFixRepository(options)` — runs the full fix workflow across a repository, returning `FixReport`.
 - `Flows.runExtractRepository(options)` — extracts inline comments to external sidecars, returning `ExtractReport`.
 - `Flows.runRenderRepository(options)` — projects (and optionally materializes) virtual files, returning `RenderReport`.
+- `Flows.runStatusRepository(options)` — collects comment counts, sidecar counts, and cache statistics, returning `StatusReport`.
 
 ## `Targets` (and top-level `targets`)
 
@@ -127,3 +148,4 @@ Real `@smthrs/flows` (`Action.make`, `Flow.make`, `Interpreter.layer`) durable w
 ## `Cli`
 
 - `Cli.runCli(argv: ReadonlyArray<string>, options?: { cwd?: string; stdout?: (s: string) => void; stderr?: (s: string) => void }): Effect.Effect<number>` — returns the process exit code (`0 | 1 | 2 | 3 | 4`).
+- `Cli.runCliMain(argv: ReadonlyArray<string>, cwd?: string): Promise<number>` — Promise entrypoint invoked by `bin/smithers-comments.mjs`.

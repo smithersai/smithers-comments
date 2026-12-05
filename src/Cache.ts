@@ -114,6 +114,34 @@ interface PersistedCache {
   readonly entries: Record<string, CacheVerdict>
 }
 
+const isValidDiagnostic = (value: unknown): value is Diagnostic => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
+  const rec = value as Record<string, unknown>
+  return (
+    typeof rec.file === "string" &&
+    typeof rec.line === "number" &&
+    Number.isFinite(rec.line) &&
+    typeof rec.column === "number" &&
+    Number.isFinite(rec.column) &&
+    (rec.severity === "error" || rec.severity === "warning") &&
+    typeof rec.code === "string" &&
+    typeof rec.message === "string" &&
+    (rec.commentId === undefined || typeof rec.commentId === "string")
+  )
+}
+
+const isValidCacheVerdict = (value: unknown): value is CacheVerdict => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
+  const rec = value as Record<string, unknown>
+  return (
+    typeof rec.ok === "boolean" &&
+    Array.isArray(rec.diagnostics) &&
+    rec.diagnostics.every(isValidDiagnostic) &&
+    typeof rec.updatedAt === "string" &&
+    (rec.suggestedBody === undefined || typeof rec.suggestedBody === "string")
+  )
+}
+
 /**
  * Creates an atomically persisted JSON file-backed CommentCacheStore layer.
  *
@@ -141,9 +169,19 @@ export const fileCacheLayer = (cacheFilePath: string): Layer.Layer<CommentCacheS
       if (raw !== undefined) {
         try {
           const parsed = JSON.parse(raw) as Partial<PersistedCache>
-          if (parsed.version === 1 && parsed.entries && typeof parsed.entries === "object") {
+          if (
+            parsed !== null &&
+            typeof parsed === "object" &&
+            !Array.isArray(parsed) &&
+            parsed.version === 1 &&
+            parsed.entries !== null &&
+            typeof parsed.entries === "object" &&
+            !Array.isArray(parsed.entries)
+          ) {
             for (const [key, verdict] of Object.entries(parsed.entries)) {
-              entries.set(key, verdict)
+              if (isValidCacheVerdict(verdict)) {
+                entries.set(key, verdict)
+              }
             }
           }
         } catch {

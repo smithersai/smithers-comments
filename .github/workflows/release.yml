@@ -14,6 +14,9 @@ on:
         options: [next, latest]
 permissions:
   contents: read
+concurrency:
+  group: smithers-comments-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   verify:
     runs-on: ubuntu-latest

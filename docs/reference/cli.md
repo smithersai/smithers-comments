@@ -9,7 +9,11 @@ description: "Complete command, flag, JSON output, and exit code reference for s
 smithers-comments <command> [paths...] [options]
 ```
 
-Running `smithers-comments` with `--help` or `-h` prints usage and exits `0`. Running with `--version` or `-v` prints the package version and exits `0`.
+Running `smithers-comments` with `--help` or `-h` prints usage and exits `0`. Running with `--version` or `-v` prints the package version and exits `0`. All value flags accept both `--flag value` and `--flag=value` syntax.
+
+## Environment variables
+
+- `SMITHERS_COMMENTS_AGENT_CMD` — shell-like command line (supports single/double quotes and backslash escapes) executed when `agent` is `"smithers"`. Prompts are written to stdin and JSON verdicts are read from stdout. Pass `--offline` (or set `"agent": "heuristic"` / `"none"`) to run without an external command.
 
 ## Global options
 

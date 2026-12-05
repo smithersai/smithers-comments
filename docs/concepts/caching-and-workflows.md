@@ -55,13 +55,14 @@ Under the hood, Smithers Comments declares typed Smithers actions and flows usin
 
 - `comments/CheckComment` (`Action`) — validates one comment against its anchored code region via `AgentValidator`.
 - `comments/FixComment` (`Action`) — generates a repaired comment text (or recommends removal) for one failing comment via `AgentValidator`.
-- `comments/CheckFileFlow` (`Flow`) — runs structural checks, looks up cache entries in `CommentCacheStore`, invokes `comments/CheckComment` only on cache misses, persists new verdicts, and returns a structured `FileCheckResult`.
-- `comments/FixFileFlow` (`Flow`) — checks a file, invokes `comments/FixComment` on failing comments, and emits updated file or sidecar edits.
-- `comments/RenderVirtualFlow` (`Flow`) — resolves anchors and projects a `VirtualFileTree` with content digests.
+- `comments/LookupVerdict` / `comments/StoreVerdict` (`Action`) — reads and persists content-addressed verdicts in `CommentCacheStore`.
+- `comments/CheckFileFlow` (`Flow`) — looks up cache entries in `CommentCacheStore`, invokes `comments/CheckComment` only on cache misses, persists new verdicts, and returns a structured `CheckBatchResult` (`{ outcomes }`), which `runCheckRepository` aggregates with structural diagnostics into a `CheckReport`.
+- `comments/FixFileFlow` (`Flow`) — invokes `comments/FixComment` on failing comments and returns a `FixBatchResult` (`{ repairs }`) that `runFixRepository` applies to source files or sidecars.
+- `comments/RenderVirtualFlow` (`Flow`) — delegates to `comments/ProjectTree` to resolve anchors and project a `VirtualFileTree` with content digests.
 
 Because actions are Effect layers (`Layer.Layer`), callers can swap `AgentValidator` cleanly:
 
-- **Live agentic layer** — calls the configured model (`claude`, `codex`, or custom provider via `@smthrs/model` / CLI runner).
+- **Live agentic layer** — runs an external CLI command configured via `SMITHERS_COMMENTS_AGENT_CMD` (`Agent.commandAgentLayer`), sending structured prompts on stdin and parsing JSON verdicts from stdout.
 - **Local heuristic layer (`--offline` or `"agent": "heuristic"`)** — runs fast, zero-network semantic heuristics (detecting obvious tautological comments like `// increment counter` above `counter++`, parameter-name mismatches in JSDoc `@param`, stale `code-hash` drift, and empty TODOs) with zero API keys required.
 - **Test double layer** — deterministic in-memory `AgentValidator` for unit, property, fuzz, and e2e tests.
 

@@ -133,7 +133,9 @@ const parseArgs = (
   return { ok: true, args: { command, positionals, flags } }
 }
 
-const splitCommandLine = (input: string): Array<string> => {
+const splitCommandLine = (
+  input: string
+): { readonly ok: true; readonly parts: Array<string> } | { readonly ok: false; readonly error: string } => {
   const parts: Array<string> = []
   let current = ""
   let quote: "'" | "\"" | "" = ""
@@ -174,8 +176,11 @@ const splitCommandLine = (input: string): Array<string> => {
     current += ch
     hasToken = true
   }
+  if (quote !== "") {
+    return { ok: false, error: `Unclosed ${quote === "'" ? "single" : "double"} quote in SMITHERS_COMMENTS_AGENT_CMD.` }
+  }
   if (hasToken) parts.push(current)
-  return parts
+  return { ok: true, parts }
 }
 
 const selectAgentLayer = (
@@ -189,11 +194,14 @@ const selectAgentLayer = (
   if (engine === "heuristic") return { ok: true, layer: Agent.heuristicLayer }
   const cmd = process.env.SMITHERS_COMMENTS_AGENT_CMD?.trim()
   if (cmd && cmd.length > 0) {
-    const parts = splitCommandLine(cmd)
-    if (parts.length > 0) {
+    const parsed = splitCommandLine(cmd)
+    if (!parsed.ok) {
+      return { ok: false, message: parsed.error }
+    }
+    if (parsed.parts.length > 0) {
       return {
         ok: true,
-        layer: Agent.commandAgentLayer({ command: parts[0]!, args: parts.slice(1), cwd })
+        layer: Agent.commandAgentLayer({ command: parsed.parts[0]!, args: parsed.parts.slice(1), cwd })
       }
     }
   }

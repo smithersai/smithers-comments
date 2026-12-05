@@ -22,6 +22,7 @@ Paths always use forward slashes (`/`) and never escape the repository root.
 
 A sidecar file consists of YAML frontmatter followed by one or more comment blocks headed by `## @<id>`:
 
+<!-- dprint-ignore -->
 ```markdown
 ---
 source: src/auth/token.ts
@@ -29,7 +30,6 @@ version: 1
 ---
 
 ## @token-module-overview
-
 anchor: file
 placement: before
 style: doc
@@ -38,7 +38,6 @@ code-hash: 4a90d1e2
 Token signing and verification utilities for session cookies.
 
 ## @verify-token-doc
-
 anchor: symbol verifyToken
 line: 14
 placement: before
@@ -49,7 +48,6 @@ Verifies a signed session token and rejects tokens issued before the
 account's latest key rotation.
 
 ## @clock-skew-note
-
 anchor: line 27
 placement: inline
 style: line

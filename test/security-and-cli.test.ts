@@ -233,4 +233,131 @@ describe("Security, Agent, CLI, and External Re-Anchor Hardening", () => {
         yield* Effect.promise(() => Fs.rm(repoDir, { recursive: true, force: true }))
       }
     }))
+
+  it.effect("blocks @ref symlinks escaping the repository and rejects absolute @ref paths even inside cwd", () =>
+    Effect.gen(function*() {
+      const parent = yield* Effect.promise(() => Fs.mkdtemp(Path.join(Os.tmpdir(), "sc-ref-confinement-")))
+      const repoDir = Path.join(parent, "repo")
+      try {
+        yield* Effect.promise(() => Fs.mkdir(Path.join(repoDir, "src"), { recursive: true }))
+        const outsideSecret = Path.join(parent, "outside.ts")
+        const insideHelper = Path.join(repoDir, "src/helper.ts")
+        yield* Effect.promise(() => Fs.writeFile(outsideSecret, "export const secret = 1\n", "utf8"))
+        yield* Effect.promise(() => Fs.writeFile(insideHelper, "export const helper = 2\n", "utf8"))
+        yield* Effect.promise(() => Fs.symlink(outsideSecret, Path.join(repoDir, "src/escaped-link.ts")))
+        yield* Effect.promise(() =>
+          Fs.writeFile(
+            Path.join(repoDir, "src/entry.ts"),
+            [
+              `// Checks symlink @ref ./escaped-link.ts and absolute @ref ${insideHelper} plus valid @ref ./helper.ts`,
+              "export const entry = 1",
+              ""
+            ].join("\n"),
+            "utf8"
+          )
+        )
+
+        const cfg: Config.CommentsConfig = { ...Config.defaultConfig, mode: "inline", agent: "none", checkRefs: true }
+        const report = yield* Flows.runCheckRepository({ cwd: repoDir, config: cfg }).pipe(
+          Effect.provide(Layer.merge(Agent.noopLayer, Cache.memoryCacheLayer()))
+        )
+        expect(report.ok).toBe(false)
+        const brokenRefs = report.diagnostics.filter((d) => d.code === "broken-ref")
+        expect(brokenRefs).toHaveLength(2)
+        expect(brokenRefs.some((d) => d.message.includes("./escaped-link.ts"))).toBe(true)
+        expect(brokenRefs.some((d) => d.message.includes(insideHelper))).toBe(true)
+      } finally {
+        yield* Effect.promise(() => Fs.rm(parent, { recursive: true, force: true }))
+      }
+    }))
+
+  it("parses unfenced JSON replies surrounded by prose containing braces", () => {
+    const req: Agent.ValidationRequest = {
+      path: "src/a.ts",
+      language: "c-style",
+      commentId: "c_1_1",
+      commentStyle: "line",
+      commentBody: "Explains limit.",
+      anchoredCodeRegion: "export const limit = 3",
+      rubric: Config.defaultConfig.rubric,
+      modelId: "test"
+    }
+    const reply =
+      "Context `{limit}` checked. Verdict: {\"ok\": false, \"diagnostics\": [{\"code\": \"stale-comment\", \"severity\": \"error\", \"message\": \"Outdated {limit} note\"}]} trailing {note}."
+    const parsed = Agent.parseAgentReply(req, reply)
+    expect(parsed?.ok).toBe(false)
+    expect(parsed?.diagnostics).toHaveLength(1)
+    expect(parsed?.diagnostics[0]?.message).toBe("Outdated {limit} note")
+  })
+
+  it.effect("ignores malformed entries in persisted cache files and rejects unclosed quotes in SMITHERS_COMMENTS_AGENT_CMD", () =>
+    Effect.gen(function*() {
+      const repoDir = yield* Effect.promise(() => Fs.mkdtemp(Path.join(Os.tmpdir(), "sc-cache-cli-hardening-")))
+      const prevCmd = process.env.SMITHERS_COMMENTS_AGENT_CMD
+      try {
+        const cachePath = Path.join(repoDir, ".smithers/comments-cache.json")
+        yield* Effect.promise(() => Fs.mkdir(Path.dirname(cachePath), { recursive: true }))
+        yield* Effect.promise(() =>
+          Fs.writeFile(
+            cachePath,
+            JSON.stringify({
+              version: 1,
+              entries: {
+                validKey: { ok: true, diagnostics: [], updatedAt: "2026-01-01T00:00:00.000Z" },
+                corruptedKey: { ok: "not-a-boolean", diagnostics: null },
+                badDiagKey: {
+                  ok: false,
+                  diagnostics: [{ file: "a.ts", line: "bad", column: 1, severity: "error", code: "x", message: "m" }],
+                  updatedAt: "2026-01-01T00:00:00.000Z"
+                }
+              }
+            }),
+            "utf8"
+          )
+        )
+
+        const { size, valid, corrupted, badDiag } = yield* Effect.gen(function*() {
+          const store = yield* Cache.CommentCacheStore
+          return {
+            size: yield* store.size(),
+            valid: yield* store.get("validKey"),
+            corrupted: yield* store.get("corruptedKey"),
+            badDiag: yield* store.get("badDiagKey")
+          }
+        }).pipe(Effect.provide(Cache.fileCacheLayer(cachePath)))
+
+        expect(size).toBe(1)
+        expect(valid?.ok).toBe(true)
+        expect(corrupted).toBeUndefined()
+        expect(badDiag).toBeUndefined()
+
+        // Unclosed quote in SMITHERS_COMMENTS_AGENT_CMD returns exit code 4 cleanly
+        yield* Effect.promise(() => Fs.mkdir(Path.join(repoDir, "src"), { recursive: true }))
+        yield* Effect.promise(() =>
+          Fs.writeFile(Path.join(repoDir, "src/app.ts"), "// Explains retry cap.\nexport const cap = 3\n", "utf8")
+        )
+        yield* Effect.promise(() =>
+          Fs.writeFile(
+            Path.join(repoDir, ".smithers/comments.json"),
+            JSON.stringify({ ...Config.defaultConfig, mode: "inline", agent: "smithers" }),
+            "utf8"
+          )
+        )
+        process.env.SMITHERS_COMMENTS_AGENT_CMD = "\"unterminated-command"
+        let err = ""
+        const code = yield* Cli.runCli(["check"], {
+          cwd: repoDir,
+          stdout: () => {},
+          stderr: (s) => {
+            err += s
+          }
+        })
+        expect(code).toBe(4)
+        expect(err).toContain("Unclosed double quote")
+      } finally {
+        if (prevCmd === undefined) delete process.env.SMITHERS_COMMENTS_AGENT_CMD
+        else process.env.SMITHERS_COMMENTS_AGENT_CMD = prevCmd
+        yield* Effect.promise(() => Fs.rm(repoDir, { recursive: true, force: true }))
+      }
+    }))
 })

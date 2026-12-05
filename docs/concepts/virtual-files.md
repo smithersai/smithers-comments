@@ -9,7 +9,7 @@ In `external` mode, your real source files stay free of prose comments while `.c
 
 ## How virtual projection works
 
-Given a clean source file `S` and its parsed sidecar document `C`, `VirtualFile.projectFile(source, sidecar, language)` computes a `VirtualFile`:
+Given a clean source file `S` and its parsed sidecar document `C`, `VirtualFile.projectFile(source, sidecar, filePath, options?)` computes a `VirtualFile`:
 
 ```ts
 interface VirtualFile {
@@ -62,7 +62,7 @@ Because `treeDigest` depends only on the exact content of the source files and t
 
 ## Wiring into Smithers targets (`PACKAGE.ts`)
 
-`smithers-comments` exports `targets(...)` built directly on `@smthrs/targets` (`Smithers.Filegroup`, `Smithers.Generate`, `Smithers.Overlay`, `Smithers.Materialize`, and `Smithers.Shell.Test`):
+`smithers-comments` exports `targets(...)` built directly on `@smthrs/targets` (`Smithers.Filegroup`, `Smithers.Shell.Test`, `Smithers.Generate`, and `Smithers.Materialize`):
 
 ```ts
 import { Smithers } from "@smthrs/targets"

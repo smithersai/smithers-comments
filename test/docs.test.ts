@@ -3,7 +3,8 @@ import * as Effect from "effect/Effect"
 import * as Fs from "node:fs/promises"
 import * as Path from "node:path"
 import { fileURLToPath } from "node:url"
-import { Cli } from "../src/index.ts"
+import * as PublicApi from "../src/index.ts"
+import { Cli, Sidecar } from "../src/index.ts"
 
 const pkgRoot = fileURLToPath(new URL("..", import.meta.url))
 
@@ -70,4 +71,30 @@ describe("Docs parity and splash page", () => {
         expect(stdout).toContain(cmd)
       }
     }))
+
+  it.effect("keeps the sidecar-format.md example parseable by Sidecar.parseSidecar", () =>
+    Effect.gen(function*() {
+      const doc = yield* Effect.promise(() =>
+        Fs.readFile(Path.join(pkgRoot, "docs/concepts/sidecar-format.md"), "utf8")
+      )
+      const match = /```markdown\n([\s\S]*?)```/.exec(doc)
+      expect(match?.[1]).toBeDefined()
+      const parsed = yield* Sidecar.parseSidecar(match![1]!, "docs/concepts/sidecar-format.md")
+      expect(parsed.source).toBe("src/auth/token.ts")
+      expect(parsed.entries.map((e) => e.id)).toEqual([
+        "token-module-overview",
+        "verify-token-doc",
+        "clock-skew-note"
+      ])
+    }))
+
+  it("documents every exported namespace from src/index.ts in docs/reference/api.md", async () => {
+    const apiDoc = await Fs.readFile(Path.join(pkgRoot, "docs/reference/api.md"), "utf8")
+    const namespaces = Object.keys(PublicApi).filter((name) => name !== "targets")
+    for (const ns of namespaces) {
+      expect(apiDoc, `missing ## \`${ns}\` section in docs/reference/api.md`).toMatch(
+        new RegExp(`^## \`${ns}\``, "m")
+      )
+    }
+  })
 })
