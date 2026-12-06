@@ -1,0 +1,63 @@
+{
+  "apiVersion": 1,
+  "id": "repository",
+  "summary": "smithers-comments: agentic comment workflows with inline lint and external .comments/ virtual files.",
+  "contributes": {
+    "triggers": [
+      {
+        "on": "cron",
+        "flow": "gardening",
+        "cron": "20 8 * * *",
+        "timezone": "America/Los_Angeles",
+        "overlap": "skip",
+        "catchUp": "none",
+        "title": "Daily repository gardening"
+      },
+      {
+        "on": "manual",
+        "flow": "gardening",
+        "title": "Run daily repository gardening"
+      },
+      {
+        "on": "cron",
+        "flow": "docs-lint",
+        "cron": "10 5 * * *",
+        "timezone": "America/Los_Angeles",
+        "overlap": "skip",
+        "catchUp": "none",
+        "title": "Daily docs parity, lint, and test suite"
+      },
+      {
+        "on": "manual",
+        "flow": "docs-lint",
+        "title": "Run docs parity, lint, and test suite"
+      }
+    ]
+  },
+  "flows": [
+    {
+      "id": "gardening",
+      "summary": "Daily repository gardening checks across typecheck, lint, circular imports, tests, and build.",
+      "description": "Daily smithers-comments gardening: verify prompt, typecheck, circular check, eslint/dprint/vibelang lint, test suite, and build.",
+      "featured": true,
+      "kind": "ts",
+      "path": ".smithers/workflows/gardening.ts",
+      "capabilities": ["sandbox:job"],
+      "model": null,
+      "modelInvocable": true,
+      "flows": []
+    },
+    {
+      "id": "docs-lint",
+      "summary": "Daily docs parity, vibelang, eslint, dprint, and test suite check.",
+      "description": "Verify smithers-comments docs parity, vibelang typecheck, eslint, dprint formatting, circular imports, and full test suite.",
+      "featured": true,
+      "kind": "ts",
+      "path": ".smithers/workflows/docs-lint.ts",
+      "capabilities": ["sandbox:job"],
+      "model": null,
+      "modelInvocable": true,
+      "flows": []
+    }
+  ]
+}
