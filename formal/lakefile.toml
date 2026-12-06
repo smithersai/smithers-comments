@@ -1,0 +1,6 @@
+name = "CommentsFormal"
+version = "0.1.0"
+defaultTargets = ["CommentsFormal"]
+
+[[lean_lib]]
+name = "CommentsFormal"

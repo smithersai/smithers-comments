@@ -41,7 +41,10 @@
     "format": "dprint fmt",
     "lint": "vibelang -p tsconfig.test.json --noEmit && eslint \"src/**/*.ts\" --no-error-on-unmatched-pattern --max-warnings=0 && dprint check",
     "test": "vitest run",
+    "test:fuzz": "vitest run test/fuzz.test.ts",
+    "bench": "node bench/run.ts",
     "benchmark": "vitest run --config vitest.benchmark.config.ts",
+    "formal": "cd formal && lake build",
     "coverage": "vitest --coverage",
     "prepack": "pnpm run build"
   },

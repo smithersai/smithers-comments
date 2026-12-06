@@ -1,7 +1,9 @@
 import { Smithers } from "@smthrs/targets"
 
 const sources = Smithers.Filegroup({
-  srcs: [Smithers.glob("**/*", { exclude: ["**/node_modules/**", "**/.jj/**", "**/.git/**", "dist/**"] })]
+  srcs: [
+    Smithers.glob("**/*", { exclude: ["**/node_modules/**", "**/.jj/**", "**/.git/**", "dist/**", "formal/.lake/**"] })
+  ]
 })
 
 const script = (name: string) =>
