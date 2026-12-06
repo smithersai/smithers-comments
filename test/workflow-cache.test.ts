@@ -195,3 +195,24 @@ describe("Smithers Flows & Incremental Caching", () => {
       }
     }))
 })
+
+it.effect("persists prototype-named verdicts as own JSON properties", () =>
+  Effect.gen(function*() {
+    const dir = yield* Effect.promise(() => Fs.mkdtemp(Path.join(Os.tmpdir(), "sc-key-")))
+    try {
+      const path = Path.join(dir, "cache.json")
+      const verdict = { ok: true, diagnostics: [], updatedAt: "2026-01-01" }
+      yield* Effect.gen(function*() {
+        const store = yield* Cache.CommentCacheStore
+        yield* store.set("__proto__", verdict)
+        yield* store.flush()
+      }).pipe(Effect.provide(Cache.fileCacheLayer(path)))
+      const loaded = yield* Cache.CommentCacheStore.pipe(
+        Effect.flatMap((store) => store.get("__proto__")),
+        Effect.provide(Cache.fileCacheLayer(path))
+      )
+      expect(loaded).toEqual(verdict)
+    } finally {
+      yield* Effect.promise(() => Fs.rm(dir, { recursive: true, force: true }))
+    }
+  }))

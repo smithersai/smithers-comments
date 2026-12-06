@@ -1,3 +1,4 @@
+import Projection
 /-
   CommentsFormal.lean
 
@@ -351,7 +352,7 @@ theorem findCloseAux_sound : ∀ (rest : List Char) (st : ScanState) (pos endPos
     unfold findCloseAux at h
     dsimp only at h
     by_cases hhit : (!st.inString && c == '}' && (stepScan st c).depth == 0) = true
-    · rw [if_pos hhit] at h
+    · rw [ite_eq_left hhit] at h
       injection h with hend
       subst hend
       simp only [Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq] at hhit
@@ -373,7 +374,7 @@ theorem findCloseAux_sound : ∀ (rest : List Char) (st : ScanState) (pos endPos
       · intro m hm1 hmk; omega
     · have hhit_f : (!st.inString && c == '}' && (stepScan st c).depth == 0) = false :=
         Bool.eq_false_iff.mpr hhit
-      rw [if_neg hhit] at h
+      rw [ite_eq_right hhit] at h
       have hbounds := findCloseAux_bounds cs (stepScan st c) (pos + 1) endPos h
       have hwf' : (stepScan st c).wellFormed :=
         ⟨stepScan_preserves_not_inString_escaped st c hesc,
@@ -517,13 +518,13 @@ theorem scanBalancedFrom_eq_end (accept : List Char → Bool) (cs : List Char) {
     (hge : ¬ i < cs.length) :
     scanBalancedFrom accept cs i = [] := by
   unfold scanBalancedFrom
-  rw [dif_neg hge]
+  rw [dite_eq_right hge]
 
 theorem scanBalancedFrom_eq_none (accept : List Char → Bool) (cs : List Char) {i : Nat}
     (hlt : i < cs.length) (hnone : findClose cs i = none) :
     scanBalancedFrom accept cs i = scanBalancedFrom accept cs (i + 1) := by
   conv => lhs; unfold scanBalancedFrom
-  rw [dif_pos hlt]
+  rw [dite_eq_left hlt]
   split
   · rename_i endPos hfc; rw [hnone] at hfc; cases hfc
   · rfl
@@ -533,7 +534,7 @@ theorem scanBalancedFrom_eq_accept (accept : List Char → Bool) (cs : List Char
     (hacc : accept (slice cs i endPos) = true) :
     scanBalancedFrom accept cs i = (i, endPos) :: scanBalancedFrom accept cs endPos := by
   conv => lhs; unfold scanBalancedFrom
-  rw [dif_pos hlt]
+  rw [dite_eq_left hlt]
   split
   · rename_i e he
     rw [hfc] at he
@@ -547,7 +548,7 @@ theorem scanBalancedFrom_eq_reject (accept : List Char → Bool) (cs : List Char
     (hrej : accept (slice cs i endPos) = false) :
     scanBalancedFrom accept cs i = scanBalancedFrom accept cs (i + 1) := by
   conv => lhs; unfold scanBalancedFrom
-  rw [dif_pos hlt]
+  rw [dite_eq_left hlt]
   split
   · rename_i e he
     rw [hfc] at he

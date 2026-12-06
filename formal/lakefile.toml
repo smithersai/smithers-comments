@@ -4,3 +4,4 @@ defaultTargets = ["CommentsFormal"]
 
 [[lean_lib]]
 name = "CommentsFormal"
+roots = ["CommentsFormal", "Projection"]

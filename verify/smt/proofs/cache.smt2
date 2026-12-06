@@ -1,0 +1,11 @@
+; Canonical JSON before hashing. Body and code are already JSON encoded.
+(set-logic QF_S)
+(declare-const prefix String)
+(declare-const suffix String)
+(declare-const a String)
+(declare-const b String)
+(assert (distinct a b))
+(define-fun payload ((body String)) String (str.++ prefix ",""commentBody"":" body suffix))
+(check-sat)
+(assert (= (payload a) (payload b)))
+(check-sat)

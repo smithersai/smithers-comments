@@ -1,0 +1,24 @@
+name: Differential fuzz
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "37 4 * * *"
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee
+        with:
+          lake-package-directory: formal
+          build: "true"
+      - run: node verify/differential.mjs
+      - run: pnpm test:fuzz

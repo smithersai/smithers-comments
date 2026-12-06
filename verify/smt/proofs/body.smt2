@@ -1,0 +1,12 @@
+; cleanCommentBody block/doc delimiters, before whitespace stripping
+(set-logic QF_LIA)
+(declare-const n Int)
+(declare-const doc Bool)
+(declare-const slashAt3 Bool)
+(declare-const closed Bool)
+(define-fun opener () Int (ite (and doc (not slashAt3)) 3 2))
+(assert (>= n opener))
+(define-fun end () Int (ite (and closed (>= n (+ opener 2))) (- n 2) n))
+(check-sat)
+(assert (or (< end opener) (> end n) (and closed (>= n 5) (not (= (+ end 2) n)))))
+(check-sat)

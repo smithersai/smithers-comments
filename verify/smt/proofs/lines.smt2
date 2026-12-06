@@ -1,0 +1,13 @@
+; Two successive nonempty before buckets followed by the anchor line
+(set-logic QF_LIA)
+(declare-const prior Int)
+(declare-const a Int)
+(declare-const b Int)
+(assert (and (>= prior 0) (> a 0) (> b 0)))
+(define-fun endA () Int (+ prior a))
+(define-fun startB () Int (+ endA 1))
+(define-fun endB () Int (+ endA b))
+(define-fun anchor () Int (+ endB 1))
+(check-sat)
+(assert (or (>= endA startB) (>= endB anchor) (not (= (+ (- endB startB) 1) b))))
+(check-sat)

@@ -1,0 +1,10 @@
+safety:
+  title: Runtime and model drift
+  description: Check the reviewed runtime and formal model inventories.
+  run: bash .agents/uphill/metrics.sh
+  audit:
+    description: Every runtime module matches its reviewed digest.
+    weight: 1
+  models:
+    description: Every pinned counterexample query is unsatisfiable with feasible assumptions.
+    weight: 1

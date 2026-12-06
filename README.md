@@ -28,13 +28,16 @@ bunx smithers-comments render --out .smithers/comments-view
 
 ## Verification, Formal Proofs, Fuzzing & Benchmarks
 
-| Pillar               | Command                                      | What it verifies                                                                                                                                                                                                                                                            |
-| -------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck & lint     | `pnpm check && pnpm circular && pnpm lint`   | Viblang typechecks, acyclic module graph, ESLint invariants (`--max-warnings=0`), and `dprint` formatting                                                                                                                                                                   |
-| Unit, property & E2E | `pnpm test`                                  | Lexer, anchor, sidecar, virtual-file, cache, docs-parity, security, property, fuzz, and CLI E2E suites                                                                                                                                                                      |
-| Adversarial fuzzing  | `pnpm test:fuzz`                             | Feedback-guided `@smthrs/fuzz` suites covering lexer, sidecar parser, virtual projector, balanced JSON replies, `@ref` path confinement, and cache hashing (6,000+ cases)                                                                                                   |
-| Formal verification  | `pnpm formal` (`cd formal && lake build`)    | Lean 4 proofs ([`formal/CommentsFormal.lean`](./formal/CommentsFormal.lean)) of `@ref` path confinement (rejecting `..`, POSIX/Windows OS-absolute escapes, and control bytes) and string-aware balanced JSON scanning termination & soundness (0 `sorry`, 0 custom axioms) |
-| Benchmarks           | `pnpm bench` (`pnpm bench -- --smoke` in CI) | Reproducible warmup + p50/p95/p99 latency, ops/sec, and MB/s for comment extraction, `@ref` resolution, cache key hashing, balanced JSON scanning, and virtual projection ([`bench/run.ts`](./bench/run.ts)); plus `pnpm benchmark` for Vitest end-to-end cache speedup     |
+| Pillar               | Command                                         | Cloudflare verification                                          |
+| -------------------- | ----------------------------------------------- | ---------------------------------------------------------------- |
+| Typecheck & lint     | `pnpm check && pnpm circular && pnpm lint`      | Types, imports, ESLint and formatting                            |
+| Unit, property & E2E | `pnpm test`                                     | Includes CLI, cache persistence and docs parity                  |
+| Adversarial fuzzing  | `pnpm test:fuzz`                                | Feedback-guided parser, path, projection and cache tests         |
+| Formal verification  | `pnpm formal`                                   | 32 Lean theorems covering paths, JSON scanning and virtual spans |
+| Differential checks  | `node verify/differential.mjs` after Lean build | 12,000 Lean path comparisons and 12,000 lexer cases              |
+| SMT                  | `python3 verify/smt/run_smt_suite.py --check`   | 4 Z3 models with 4 source pins and satisfiable premises          |
+| Safety audit         | `python3 scripts/check-safety-audit.py`         | 18 runtime files reviewed in [SAFETY.md](./SAFETY.md)            |
+| Benchmarks           | `pnpm bench` and `pnpm benchmark`               | p50/p95/p99, IQR, throughput and cold/warm cache parity          |
 
 ## Documentation
 

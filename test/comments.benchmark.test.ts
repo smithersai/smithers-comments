@@ -69,27 +69,33 @@ describe("Benchmarks", () => {
           cacheFile: ".smithers/comments-cache.json"
         }
 
-        const tCold0 = performance.now()
-        const cold = yield* Flows.runCheckRepository({ cwd: repoDir, config: cfg }).pipe(
-          Effect.provide(Layer.merge(slowAgent, Cache.fileCacheLayer(cachePath)))
-        )
-        const coldMs = performance.now() - tCold0
-
-        const tWarm0 = performance.now()
-        const warm = yield* Flows.runCheckRepository({ cwd: repoDir, config: cfg }).pipe(
-          Effect.provide(Layer.merge(slowAgent, Cache.fileCacheLayer(cachePath)))
-        )
-        const warmMs = performance.now() - tWarm0
-
+        const sample = () =>
+          Effect.gen(function*() {
+            const start = performance.now()
+            const result = yield* Flows.runCheckRepository({ cwd: repoDir, config: cfg }).pipe(
+              Effect.provide(Layer.merge(slowAgent, Cache.fileCacheLayer(cachePath)))
+            )
+            return { result, ms: performance.now() - start }
+          })
+        const coldTimes: Array<number> = []
+        const warmTimes: Array<number> = []
+        for (let i = 0; i < 7; i++) {
+          yield* Effect.promise(() => Fs.rm(cachePath, { force: true }))
+          const cold = yield* sample()
+          const warm = yield* sample()
+          expect(cold.result.agentCalls).toBe(100)
+          expect(warm.result.agentCalls).toBe(0)
+          expect(warm.result.cacheHits).toBe(100)
+          expect(warm.result.diagnostics).toEqual(cold.result.diagnostics)
+          expect(warm.result.ok).toBe(cold.result.ok)
+          coldTimes.push(cold.ms)
+          warmTimes.push(warm.ms)
+        }
+        const median = (times: Array<number>) => times.sort((a, b) => a - b)[3]!
+        const coldMs = median(coldTimes)
+        const warmMs = median(warmTimes)
         const speedup = coldMs / Math.max(warmMs, 0.1)
-        console.log(
-          `[bench] cache: 100 comments cold=${coldMs.toFixed(1)} ms (${cold.agentCalls} calls) vs warm=${
-            warmMs.toFixed(1)
-          } ms (${warm.agentCalls} calls) -> ${speedup.toFixed(1)}x faster`
-        )
-        expect(cold.agentCalls).toBe(100)
-        expect(warm.agentCalls).toBe(0)
-        expect(warm.cacheHits).toBe(100)
+        console.log(`[bench] median cache ms cold=${coldMs} warm=${warmMs} speedup=${speedup}`)
         expect(speedup).toBeGreaterThan(3)
       } finally {
         yield* Effect.promise(() => Fs.rm(repoDir, { recursive: true, force: true }))

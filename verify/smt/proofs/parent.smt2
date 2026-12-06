@@ -1,0 +1,10 @@
+; Normalized slash-delimited path, including first and last segments
+(set-logic QF_S)
+(declare-const p String)
+(declare-const left String)
+(declare-const right String)
+(assert (not (str.contains (str.++ "/" p "/") "/../")))
+(check-sat)
+(assert (or (= p "..") (= p (str.++ "../" right)) (= p (str.++ left "/.."))
+            (= p (str.++ left "/../" right))))
+(check-sat)

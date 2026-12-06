@@ -200,7 +200,7 @@ export const fileCacheLayer = (cacheFilePath: string): Layer.Layer<CommentCacheS
         flush: () =>
           Effect.gen(function*() {
             if (!dirty) return
-            const sorted: Record<string, CacheVerdict> = {}
+            const sorted: Record<string, CacheVerdict> = Object.create(null)
             for (const key of [...entries.keys()].sort(compare)) {
               sorted[key] = entries.get(key)!
             }

@@ -1,0 +1,3 @@
+safety:
+  audit: { baseline: pass }
+  models: { baseline: pass }

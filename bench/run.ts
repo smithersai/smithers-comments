@@ -36,6 +36,7 @@ interface BenchResult {
   readonly p50Us: number
   readonly p95Us: number
   readonly p99Us: number
+  readonly iqrUs: number
   readonly maxUs: number
   readonly mbPerSec?: number
 }
@@ -61,6 +62,7 @@ const measureSync = (
     readonly bytesPerOp?: number
   }
 ): BenchResult => {
+  const expected = fn()
   for (let i = 0; i < options.warmup; i++) {
     sink ^= fn()
   }
@@ -69,7 +71,9 @@ const measureSync = (
     const t0 = performance.now()
     let local = 0
     for (let b = 0; b < options.batchSize; b++) {
-      local += fn()
+      const actual = fn()
+      if (actual !== expected) throw new Error(`Result drift in ${name}`)
+      local += actual
     }
     const elapsedUs = (performance.now() - t0) * 1000
     sink ^= local
@@ -88,6 +92,7 @@ const measureSync = (
     p50Us: percentile(perOpUs, 50),
     p95Us: percentile(perOpUs, 95),
     p99Us: percentile(perOpUs, 99),
+    iqrUs: percentile(perOpUs, 75) - percentile(perOpUs, 25),
     maxUs: perOpUs[perOpUs.length - 1] ?? 0,
     ...(options.bytesPerOp !== undefined
       ? { mbPerSec: (opsPerSec * options.bytesPerOp) / (1024 * 1024) }
@@ -101,6 +106,7 @@ const main = () => {
     (_, i) =>
       `/**\n * Explains invariant ${i}; see @ref ./auth/token.ts#verifyToken and @ref op_${i}.\n * @param x Positive item count\n */\nexport function op_${i}(x: number) {\n  // Guard against negative indices before slicing\n  return x + ${i}\n}\n`
   ).join("\n")
+  if (Lexer.lexComments(sampleTs, "src/sample.ts").comments.length !== 40) throw new Error("Lexer fixture drift")
   const sampleBytes = Buffer.byteLength(sampleTs, "utf8")
 
   const refBodies = [
@@ -243,7 +249,7 @@ const main = () => {
     const mb = r.mbPerSec !== undefined ? r.mbPerSec.toFixed(1) : "-"
     process.stdout.write(
       `${r.name.padEnd(56)} ${r.p50Us.toFixed(2).padStart(10)} ${r.p95Us.toFixed(2).padStart(10)} ${
-        r.p99Us.toFixed(2).padStart(10)
+        r.p99Us.toFixed(2).padStart(10) + " IQR=" + r.iqrUs.toFixed(2)
       } ${Math.round(r.opsPerSec).toLocaleString("en-US").padStart(12)} ${mb.padStart(8)}\n`
     )
   }
