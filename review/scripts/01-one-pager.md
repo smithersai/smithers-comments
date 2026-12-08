@@ -34,16 +34,18 @@ In _inline_ mode, comments stay in your code and Smithers continuously lints and
 
 ## code: Zero-config CLI · inline or external
 
+Set up the shell command from the [quickstart](../../README.md#quickstart) before the demo.
+
 ```sh
 # Validate comments incrementally (cached per code region)
-bunx smithers-comments check
+smithers-comments check
 
 # Move prose comments into .comments/ (pragmas stay in code)
-bunx smithers-comments init --mode external --dir .comments
-bunx smithers-comments extract
+smithers-comments init --mode external --dir .comments
+smithers-comments extract
 
 # Project commented virtual files without touching source
-bunx smithers-comments render --out .smithers/comments-view
+smithers-comments render --out .smithers/comments-view
 ```
 
 ```text 6 clean verbs

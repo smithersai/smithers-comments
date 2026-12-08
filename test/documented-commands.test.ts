@@ -21,6 +21,13 @@ describe("Documented commands run from a source checkout", () => {
     expect(rest).not.toMatch(/\b(bunx|npx|pnpm dlx|yarn dlx)\s+(-y\s+)?smithers-comments\b/)
   })
 
+  it("copies the same checkout command displayed on the landing page", () => {
+    const page = Fs.readFileSync(Path.join(pkgRoot, "docs/splash/index.html"), "utf8")
+    const command = /data-command="([^"]+)"/.exec(page)?.[1]
+    expect(command).toBe("node ~/smithers-comments/bin/smithers-comments.mjs check")
+    expect(page).toContain(`<code id="command">${command}</code>`)
+  })
+
   it.each(documents)("%s defines a shell function that prints help from another directory", (file) => {
     const text = Fs.readFileSync(Path.join(pkgRoot, file), "utf8")
     const definition = /^smithers-comments\(\) \{ .* \}$/m.exec(text)?.[0]
