@@ -10,12 +10,25 @@ description: "Validate inline comments, move comments to .comments/, and generat
 - Node.js 22.19 or later (Node 26 recommended).
 - An existing repository directory.
 
+## Run from a source checkout
+
+The npm registry does not publish `smithers-comments` yet: the name returns 404, so `bunx smithers-comments` and `npx smithers-comments` fail. Until the first release, run the CLI from a source checkout. It needs Node.js 22.19 or later, pnpm, and bash or zsh:
+
+```sh
+git clone https://github.com/smithersai/smithers-comments.git "$HOME/smithers-comments"
+(cd "$HOME/smithers-comments" && pnpm install --frozen-lockfile)
+smithers-comments() { node "$HOME/smithers-comments/bin/smithers-comments.mjs" "$@"; }
+smithers-comments --help
+```
+
+Every `smithers-comments` command below uses that shell function, run from the repository you want to check.
+
 ## Inline mode (zero config)
 
 Run `check` inside any repository. Without a configuration file, Smithers Comments defaults to `inline` mode:
 
 ```sh
-bunx smithers-comments check
+smithers-comments check
 ```
 
 What `check` does:
@@ -45,8 +58,8 @@ smithers-comments check (mode: inline)
 To repair stale or invalid comments automatically through the Smithers fix workflow:
 
 ```sh
-bunx smithers-comments fix --dry-run
-bunx smithers-comments fix
+smithers-comments fix --dry-run
+smithers-comments fix
 ```
 
 ## External mode
@@ -54,8 +67,8 @@ bunx smithers-comments fix
 To move prose comments out of your source code and into `.comments/` (or any custom folder such as `.notes`):
 
 ```sh
-bunx smithers-comments init --mode external --dir .comments
-bunx smithers-comments extract
+smithers-comments init --mode external --dir .comments
+smithers-comments extract
 ```
 
 `extract` does three things atomically per file:
@@ -67,7 +80,7 @@ bunx smithers-comments extract
 Verify the repository in external mode:
 
 ```sh
-bunx smithers-comments check
+smithers-comments check
 ```
 
 In external mode, `check` verifies:
@@ -83,13 +96,13 @@ When you want to read, review, publish docs from, or pass commented source files
 
 ```sh
 # Print one virtual commented file to stdout
-bunx smithers-comments render --file src/auth/token.ts
+smithers-comments render --file src/auth/token.ts
 
 # Materialize the entire virtual commented tree into a directory
-bunx smithers-comments render --out .smithers/comments-view
+smithers-comments render --out .smithers/comments-view
 
 # Or switch back to inline mode by writing comments back into source files
-bunx smithers-comments render --in-place
+smithers-comments render --in-place
 ```
 
 In a Smithers workspace, wire virtual files and incremental comment checks directly into `PACKAGE.ts`:

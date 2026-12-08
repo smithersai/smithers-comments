@@ -12,18 +12,29 @@ Agentic comment workflows powered by [Smithers](https://github.com/smithersai/sm
 
 ## Quickstart
 
+The npm registry does not publish `smithers-comments` yet: the name returns 404, so `bunx smithers-comments` and `npx smithers-comments` fail. Until the first release, run the CLI from a source checkout. It needs Node.js 22.19 or later, pnpm, and bash or zsh:
+
+```sh
+git clone https://github.com/smithersai/smithers-comments.git "$HOME/smithers-comments"
+(cd "$HOME/smithers-comments" && pnpm install --frozen-lockfile)
+smithers-comments() { node "$HOME/smithers-comments/bin/smithers-comments.mjs" "$@"; }
+smithers-comments --help
+```
+
+Every `smithers-comments` command below uses that shell function, run from the repository you want to check.
+
 ```sh
 # Check comments in inline mode (zero config)
-bunx smithers-comments check
+smithers-comments check
 
 # Initialize external mode with a custom folder
-bunx smithers-comments init --mode external --dir .comments
+smithers-comments init --mode external --dir .comments
 
 # Move inline comments into .comments/
-bunx smithers-comments extract
+smithers-comments extract
 
 # Project source + .comments/ into virtual commented files
-bunx smithers-comments render --out .smithers/comments-view
+smithers-comments render --out .smithers/comments-view
 ```
 
 ## Verification, Formal Proofs, Fuzzing & Benchmarks
