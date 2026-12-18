@@ -78,7 +78,8 @@
   }
   h1 {
     margin: 0 0 1.5rem;
-    font-size: clamp(3rem, 8.5vw, 5.2rem);
+    font-size: clamp(2rem, min(14vw, 8.5vw + 0.5rem), 5.2rem);
+    text-wrap: balance;
     font-weight: 750;
     letter-spacing: -0.055em;
     line-height: 0.95;
@@ -95,6 +96,11 @@
     white-space: nowrap;
   }
   .button:hover { border-color: var(--accent); }
+  .button--primary:hover { background: color-mix(in srgb, var(--accent) 84%, var(--text)); }
+  @media (prefers-reduced-motion: no-preference) {
+    .button { transition: background-color 150ms ease, border-color 150ms ease, transform 100ms ease; }
+    .button:active { transform: translateY(1px); }
+  }
   .button--primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); min-width: 9.5rem; }
 
   /* Install panel */
@@ -113,7 +119,7 @@
     margin: 0; padding: 1.1rem 1rem;
     background: var(--code-bg);
     font-family: var(--mono); font-size: 1rem;
-    overflow-x: auto;
+    white-space: pre-wrap; overflow-wrap: anywhere;
   }
   .install pre code::before { content: "$ "; color: var(--muted); }
 
@@ -127,7 +133,7 @@
     border: 1px solid var(--line); border-radius: 12px;
     background: var(--surface);
   }
-  .card p { margin: 0; color: var(--muted); }
+  .card p { overflow-wrap: anywhere; margin: 0; color: var(--muted); }
   .card p + p { margin-top: 0.65rem; }
   .steps .card { counter-increment: step; }
   .steps .card h3::before {
@@ -175,11 +181,12 @@
   @media (max-width: 640px) {
     .wrap { padding: 0 1.1rem; }
     .hero { padding: 3rem 0 2.5rem; }
+    h1 { font-size: clamp(2rem, 14vw, 3.75rem); }
     .tagline { font-size: 1.1rem; }
     .steps, .modes { grid-template-columns: minmax(0, 1fr); }
     .commands { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
     .commands dd { margin-bottom: 0.9rem; }
-    .commands dt code { white-space: normal; }
+    .commands dt code { white-space: normal; overflow-wrap: anywhere; }
   }
 </style>
 </head>
@@ -192,7 +199,7 @@
       <h1>Smithers <span>Comments</span></h1>
       <p class="tagline">Keep comments accurate inline, or store them in <code>.comments/</code> and project commented virtual files with Smithers workflows.</p>
       <div class="actions">
-        <button type="button" class="button button--primary" id="copy" data-command="node ~/smithers-comments/bin/smithers-comments.mjs check">Copy command</button>
+        <button type="button" class="button button--primary" id="copy" aria-live="polite" data-command="node ~/smithers-comments/bin/smithers-comments.mjs check">Copy command</button>
         <a class="button" href="../../README.md#quickstart">Set up the CLI</a>
         <a class="button" href="../../src/index.ts">Source</a>
       </div>
@@ -293,8 +300,8 @@ export const Package = Smithers.Package({
     var button = document.getElementById("copy");
     var command = document.getElementById("command");
     var reset;
-    function done() {
-      button.textContent = "Copied";
+    function feedback(label) {
+      button.textContent = label;
       clearTimeout(reset);
       reset = setTimeout(function () { button.textContent = "Copy command"; }, 2000);
     }
@@ -304,12 +311,15 @@ export const Package = Smithers.Package({
       var selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
-      try { if (document.execCommand("copy")) done(); } catch (error) { /* selection remains active */ }
+      try {
+        if (document.execCommand("copy")) return feedback("Copied");
+      } catch (error) { /* Keep the command selected for manual copying. */ }
+      feedback("Copy selection");
     }
     button.addEventListener("click", function () {
       var text = button.getAttribute("data-command");
       if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(text).then(done, select);
+        navigator.clipboard.writeText(text).then(function () { feedback("Copied"); }, select);
       } else {
         select();
       }
