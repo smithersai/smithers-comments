@@ -1,11 +1,29 @@
 # smithers-comments
 
+<pre align="center">
+███████╗███╗   ███╗██╗████████╗██╗  ██╗███████╗██████╗ ███████╗
+██╔════╝████╗ ████║██║╚══██╔══╝██║  ██║██╔════╝██╔══██╗██╔════╝
+███████╗██╔████╔██║██║   ██║   ███████║█████╗  ██████╔╝███████╗
+╚════██║██║╚██╔╝██║██║   ██║   ██╔══██║██╔══╝  ██╔══██╗╚════██║
+███████║██║ ╚═╝ ██║██║   ██║   ██║  ██║███████╗██║  ██║███████║
+╚══════╝╚═╝     ╚═╝╚═╝   ╚═╝   ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚══════╝
+</pre>
+
+<p align="center"><strong>Keep comments in sync with the code they describe.</strong></p>
+
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="docs/concepts/modes.md">Comment modes</a> ·
+  <a href="docs/reference/cli.md">CLI reference</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
+
 [![CI](https://github.com/smithersai/smithers-comments/actions/workflows/ci.yml/badge.svg)](https://github.com/smithersai/smithers-comments/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-Agentic comment workflows powered by [Smithers](https://github.com/smithersai/smithers).
+## Overview
 
-`smithers-comments` keeps codebase comments accurate and incremental across two modes:
+[Smithers](https://github.com/smithersai/smithers) checks comments as code changes. Choose where to keep the prose.
 
 1. **Inline mode** — comments live in your source files; Smithers continuously lints structure, verifies symbol references, and runs cached agent validation only on comments whose text or anchored code changed.
 2. **External mode** — prose comments live outside source code in `.comments/` (or any configured folder); source files stay clean (preserving compiler/linter pragmas), and Smithers virtual files and workflows generate commented files on demand.
