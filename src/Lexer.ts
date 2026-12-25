@@ -6,6 +6,7 @@
 
 import * as Path from "node:path"
 import { eolOf, leadingIndent, trailingNewline } from "./internal/FsSafe.ts"
+import { scanHashDialect } from "./internal/HashScan.ts"
 
 /**
  * Comment syntax family detected from a source file extension.
@@ -605,10 +606,14 @@ export const lexComments = (source: string, filePath: string, options?: LexOptio
     }
   })
 
-  const rawSpans = language === "c-style"
+  const rawSpans: ReadonlyArray<RawSpan> = language === "c-style"
     ? scanCStyle(source, filePath)
     : language === "hash"
-    ? scanHash(source)
+    ? scanHashDialect(source, Path.extname(filePath).toLowerCase())?.map((span) => ({
+      ...span,
+      style: "line" as const
+    })) ??
+      scanHash(source)
     : language === "dash"
     ? scanDash(source)
     : scanMarkup(source)
