@@ -7,6 +7,33 @@ import * as Path from "node:path"
 import { Agent, Cache, Config, Flows, type Validator } from "../src/index.ts"
 
 describe("Smithers Flows & Incremental Caching", () => {
+  it.effect("reports a rejection without diagnostics identically on cold and warm runs", () =>
+    Effect.gen(function*() {
+      const cwd = yield* Effect.promise(() => Fs.mkdtemp(Path.join(Os.tmpdir(), "sc-reject-")))
+      try {
+        yield* Effect.promise(() => Fs.mkdir(Path.join(cwd, "src")))
+        yield* Effect.promise(() =>
+          Fs.writeFile(Path.join(cwd, "src/a.ts"), "// Explains the constant.\nexport const a = 1\n", "utf8")
+        )
+        const rejecting = Layer.succeed(Agent.AgentValidator, {
+          validate: () => Effect.succeed({ ok: false, diagnostics: [] }),
+          fix: () => Effect.succeed({ ok: false, diagnostics: [] })
+        })
+        const config: Config.CommentsConfig = { ...Config.defaultConfig, mode: "inline", agent: "smithers" }
+        const run = Flows.runCheckRepository({ cwd, config }).pipe(
+          Effect.provide(Layer.merge(rejecting, Cache.fileCacheLayer(Path.join(cwd, "cache.json"))))
+        )
+
+        const cold = yield* run
+        const warm = yield* run
+        expect(cold).toMatchObject({ ok: false, cacheHits: 0, cacheMisses: 1 })
+        expect(warm).toMatchObject({ ok: false, cacheHits: 1, cacheMisses: 0 })
+        expect(warm.diagnostics).toEqual(cold.diagnostics)
+      } finally {
+        yield* Effect.promise(() => Fs.rm(cwd, { recursive: true, force: true }))
+      }
+    }))
+
   it.effect("caches agent verdicts per (codeRegion, commentBody, rubric) and re-evaluates only modified comments", () =>
     Effect.gen(function*() {
       const repoDir = yield* Effect.promise(() => Fs.mkdtemp(Path.join(Os.tmpdir(), "sc-flow-")))

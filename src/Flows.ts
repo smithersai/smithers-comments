@@ -403,6 +403,26 @@ export const runCheckRepository = (options: {
     let cacheMisses = 0
     let agentCalls = 0
 
+    const reportOutcome = (
+      outcome: Pick<Cache.CacheVerdict, "ok" | "diagnostics">,
+      at: { readonly file: string; readonly line: number; readonly column: number; readonly commentId: string }
+    ): void => {
+      for (const d of outcome.diagnostics) diagnostics.push({ ...d, ...at })
+      if (!outcome.ok && outcome.diagnostics.every((d) => d.severity !== "error")) {
+        diagnostics.push(
+          Validator.diagnostic(
+            at.file,
+            at.line,
+            "stale-comment",
+            "Validator rejected the comment.",
+            at.commentId,
+            "error",
+            at.column
+          )
+        )
+      }
+    }
+
     // Collect all pending cache-miss items across files so warm runs bypass FlowEngine startup (O(1) warm cache!)
     const missBatch: Array<typeof PendingCommentSchema.Type> = []
 
@@ -453,9 +473,7 @@ export const runCheckRepository = (options: {
         const cached = noCache ? undefined : yield* cache.get(cacheKey)
         if (cached !== undefined) {
           cacheHits++
-          for (const d of cached.diagnostics) {
-            diagnostics.push({ ...d, file: relPath, line: bound.line, column: bound.column, commentId: bound.id })
-          }
+          reportOutcome(cached, { file: relPath, line: bound.line, column: bound.column, commentId: bound.id })
         } else {
           missBatch.push({
             key: `${relPath}::${bound.id}`,
@@ -489,28 +507,12 @@ export const runCheckRepository = (options: {
         if (outcome === undefined) continue
         cacheMisses++
         agentCalls++
-        for (const d of outcome.diagnostics) {
-          diagnostics.push({
-            ...d,
-            file: item.request.path,
-            line: item.line,
-            column: item.column,
-            commentId: item.request.commentId
-          })
-        }
-        if (!outcome.ok && outcome.diagnostics.every((d) => d.severity !== "error")) {
-          diagnostics.push(
-            Validator.diagnostic(
-              item.request.path,
-              item.line,
-              "stale-comment",
-              "Validator rejected the comment.",
-              item.request.commentId,
-              "error",
-              item.column
-            )
-          )
-        }
+        reportOutcome(outcome, {
+          file: item.request.path,
+          line: item.line,
+          column: item.column,
+          commentId: item.request.commentId
+        })
       }
     }
 

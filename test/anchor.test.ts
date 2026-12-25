@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import { Anchor } from "../src/index.ts"
+import { Anchor, Config, Validator } from "../src/index.ts"
 
 describe("Anchor", () => {
   const tsSource = [
@@ -56,6 +56,26 @@ describe("Anchor", () => {
       name: "decode_frame",
       line: 1
     })
+  })
+
+  it("never reports stale-param from a parameter list truncated by nested parentheses", () => {
+    const signatures: ReadonlyArray<readonly [string, string, string]> = [
+      ["src/a.ts", "//", "export function f(cb: (x: number) => void, retries: number) {}"],
+      ["src/a.ts", "//", "export function f(a = g(), retries = 1) {}"],
+      ["src/a.ts", "//", "export function f(a = (x => x), retries = 1) {}"],
+      ["src/a.ts", "//", "export function f(a = \")\", retries = 1) {}"],
+      ["src/a.ts", "//", "export const f = (cb: (x: number) => void, retries: number) => {}"],
+      ["src/a.py", "#", "def f(a=(1, 2), retries=1):"]
+    ]
+    for (const [path, marker, signature] of signatures) {
+      const source = `${marker} @param retries Maximum number of attempts.\n${signature}\n`
+      const { diagnostics } = Validator.validateStructuralInline(source, path, Config.defaultConfig)
+      expect(diagnostics.map((d) => d.code), signature).toEqual([])
+    }
+
+    const flat = "// @param retries Maximum number of attempts.\nexport function f(m: Map<string, number>, b = 1) {}\n"
+    expect(Validator.validateStructuralInline(flat, "src/a.ts", Config.defaultConfig).diagnostics.map((d) => d.code))
+      .toEqual(["stale-param"])
   })
 
   it.effect("resolves symbol anchors even after lines shift above the declaration", () =>

@@ -94,6 +94,8 @@ const parseParamList = (raw: string): { readonly params: Array<string>; readonly
   let depth = 0
   let quote = ""
   let cur = ""
+  // Callers capture up to the first ")", so an unquoted "(" or an open quote means the list was cut short
+  let truncated = false
   for (let i = 0; i < raw.length; i++) {
     const ch = raw[i]!
     if (quote !== "") {
@@ -110,6 +112,7 @@ const parseParamList = (raw: string): { readonly params: Array<string>; readonly
       cur += ch
       continue
     }
+    if (ch === "(") truncated = true
     if (ch === "(" || ch === "[" || ch === "{" || ch === "<") depth++
     else if (ch === ")" || ch === "]" || ch === "}" || ch === ">") depth = Math.max(0, depth - 1)
     else if (ch === "," && depth === 0) {
@@ -122,7 +125,7 @@ const parseParamList = (raw: string): { readonly params: Array<string>; readonly
   if (cur.trim().length > 0) parts.push(cur)
 
   const params: Array<string> = []
-  let complete = true
+  let complete = !truncated && quote === ""
 
   for (const part of parts) {
     const trimmed = part.trim()
