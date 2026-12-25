@@ -56,6 +56,18 @@ describe("Docs parity and splash page", () => {
     expect(html).not.toMatch(/<link[^>]+href=["']https?:/i)
   })
 
+  it("names every review hub video after its card heading and scopes the comparison headers", async () => {
+    const html = await Fs.readFile(Path.join(pkgRoot, "review/index.html"), "utf8")
+    const videos = html.match(/<video\b[^>]*>/g) ?? []
+    expect(videos.length).toBeGreaterThan(0)
+    for (const video of videos) {
+      const id = /aria-labelledby="([^"]+)"/.exec(video)?.[1]
+      expect(id, video).toBeDefined()
+      expect(html).toContain(`<h3 id="${id}">`)
+    }
+    expect(html.match(/<th(?![^>]*\bscope=)[\s>]/g)).toBeNull()
+  })
+
   it.effect("documents every CLI subcommand shown in --help", () =>
     Effect.gen(function*() {
       let stdout = ""
