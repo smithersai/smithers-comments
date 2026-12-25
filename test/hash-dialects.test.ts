@@ -1,0 +1,67 @@
+import { describe, expect, it } from "@effect/vitest"
+import { Config, Extract } from "../src/index.ts"
+
+/** Real comments have the body REAL. Every other `#` is ordinary text that extraction must keep. */
+const cases: ReadonlyArray<readonly [name: string, file: string, lines: ReadonlyArray<string>]> = [
+  ["YAML scalars", "a.yaml", [
+    "url: http://x/#kept # REAL",
+    "say: don't # REAL",
+    "next: 'it''s # kept' # REAL",
+    "wrapped: it",
+    "  'twas # REAL",
+    "list: [a#kept, \"# kept\", 'c # kept'] # REAL",
+    "map: {a: 'b # kept', \"k\":'# kept'}"
+  ]],
+  ["YAML block scalars", "a.yml", [
+    "steps:",
+    "  - run: | # REAL",
+    "      # kept",
+    "",
+    "      echo hi # kept",
+    "    name: x # REAL",
+    "  - >-",
+    "    # kept",
+    "  # REAL",
+    "deep: |2",
+    "    text",
+    "  # kept",
+    "end: 1 # REAL"
+  ]],
+  ["shell words", "a.sh", [
+    "n=${#kept[@]} # REAL",
+    "if [ $# -gt 0 ]; then echo a#kept ${v#kept} \"${v##*/}\"; fi # REAL",
+    "x=$((16#ff)) y=\\#kept z=a\\ #kept",
+    "echo hi;# REAL"
+  ]],
+  ["shell quotes", "a.bash", [
+    "a='C:\\' b=\"x",
+    "# kept",
+    "\" # REAL",
+    "c=\"$(grep -v \"^ # kept\" f)\" d=$'it\\'s # kept' # REAL",
+    "e=$(case $a in x) echo ' # kept' ;; esac) # REAL",
+    "f=`echo 1 # kept`"
+  ]],
+  ["shell heredocs", "a.zsh", [
+    "cat <<EOF | tr a b # REAL",
+    "# kept",
+    "EOF",
+    "cat <<-'END' && cat <<< \"# kept\"",
+    "\t# kept don't",
+    "\tEND",
+    "echo $((1<<2)) # REAL"
+  ]]
+]
+
+describe("`#` in text that is not a comment", () => {
+  it.each(cases)("extract keeps %s", (_name, file, lines) => {
+    const source = `${lines.join("\n")}\n`
+    const result = Extract.extractFile(source, file, Config.defaultConfig)
+    expect(result.sidecar?.entries.map((entry) => entry.body)).toEqual(source.match(/REAL/g))
+    expect(result.cleanCode.replace(/\s+/g, " ")).toBe(source.replace(/# REAL/g, "").replace(/\s+/g, " "))
+  })
+
+  it("extract keeps everything after a shell quote that never closes", () => {
+    const source = "a=1 # real\necho \"$(b # doubtful\n"
+    expect(Extract.extractFile(source, "a.sh", Config.defaultConfig).cleanCode).toBe("a=1\necho \"$(b # doubtful\n")
+  })
+})
