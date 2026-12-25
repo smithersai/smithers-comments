@@ -354,6 +354,8 @@ export const runRenderRepository = (options: {
       }
       if (removeSidecars) {
         for (const relPath of external.sidecars.keys()) {
+          // Sidecars outside the rendered set still hold the only copy of their comments
+          if (!tree.files.has(relPath)) continue
           const scRel = Sidecar.sidecarPathFor(config.commentsDir, relPath)
           yield* io("remove sidecar", scRel, async () => Fs.rm(await confinedPath(cwd, scRel), { force: true })).pipe(
             Effect.mapError((e) => new Error(e.message))

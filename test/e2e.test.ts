@@ -250,4 +250,27 @@ describe("CLI E2E", () => {
       await Fs.rm(tmp, { recursive: true, force: true })
     }
   })
+
+  it("keeps sidecars whose source was not rendered when removing sidecars", async () => {
+    const tmp = await Fs.mkdtemp(Path.join(Os.tmpdir(), "sc-e2e-remove-"))
+    try {
+      for (const dir of ["src", "tools"]) {
+        await Fs.mkdir(Path.join(tmp, dir), { recursive: true })
+        await Fs.writeFile(Path.join(tmp, dir, "x.ts"), `// Why ${dir} exists.\nexport const x = 1\n`, "utf8")
+      }
+      expect((await runBin(["init", "--mode", "external"], tmp)).exitCode).toBe(0)
+      expect((await runBin(["extract", "src", "tools"], tmp)).exitCode).toBe(0)
+
+      // The default include covers src/ but not tools/
+      const restore = await runBin(["render", "--in-place", "--remove-sidecars"], tmp)
+      expect(restore.exitCode).toBe(0)
+      expect(await Fs.readFile(Path.join(tmp, "src/x.ts"), "utf8")).toContain("Why src exists.")
+      await expect(Fs.access(Path.join(tmp, ".comments/src/x.ts.md"))).rejects.toThrow()
+
+      expect(await Fs.readFile(Path.join(tmp, "tools/x.ts"), "utf8")).not.toContain("Why tools exists.")
+      expect(await Fs.readFile(Path.join(tmp, ".comments/tools/x.ts.md"), "utf8")).toContain("Why tools exists.")
+    } finally {
+      await Fs.rm(tmp, { recursive: true, force: true })
+    }
+  })
 })
