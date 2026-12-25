@@ -1,0 +1,73 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.180
+Code changes. The comment beside it often stays the same.
+
+2
+00:00:04.180 --> 00:00:10.030
+smithers-comments looks for that gap. This is its public state on 25 December 2026.
+
+3
+00:00:10.380 --> 00:00:13.720
+The source calls itself version 1.0.0-rc.18.
+
+4
+00:00:13.720 --> 00:00:17.120
+The npm registry has no package by that name.
+
+5
+00:00:17.120 --> 00:00:20.780
+So anyone trying it today runs a source checkout.
+
+6
+00:00:21.130 --> 00:00:24.730
+With no package there are no downloads to count.
+
+7
+00:00:24.730 --> 00:00:30.000
+Stars, issues and outside users could not be read, so they are left blank.
+
+8
+00:00:30.000 --> 00:00:33.850
+The public remote does list three pull request refs.
+
+9
+00:00:34.200 --> 00:00:39.600
+The tool supports two workflows. Inline mode checks comments where they are.
+
+10
+00:00:39.600 --> 00:00:44.680
+External mode moves prose into a comments folder and can weave it back.
+
+11
+00:00:45.030 --> 00:00:49.270
+We ran the test suite at this commit. All 63 tests passed.
+
+12
+00:00:49.270 --> 00:00:54.160
+The tool also checked its own 179 comments and reported no problems.
+
+13
+00:00:54.510 --> 00:01:00.240
+It is built on the Smithers flow engine, which published 19 versions in 11 weeks.
+
+14
+00:01:00.240 --> 00:01:05.580
+This commit uses release candidate 28. The next one arrived on 25 December.
+
+15
+00:01:05.930 --> 00:01:11.270
+Older tools already cover doc comments. One shipped 73 versions in 90 days.
+
+16
+00:01:11.270 --> 00:01:17.080
+They focus on doc comments. This one also checks ordinary prose comments.
+
+17
+00:01:17.430 --> 00:01:21.930
+A first npm release would make installs and downloads visible.
+
+18
+00:01:21.930 --> 00:01:26.560
+Until then, treat this as tested software with unknown adoption.

@@ -1,0 +1,19 @@
+{
+  "repository": "https://github.com/smithersai/smithers-comments",
+  "commit": "a12ac3be2d8b90a0efbd41c1626f0fe48ba696bf",
+  "commit_date": "2026-12-19",
+  "commit_date_source": "file times inside the source archive for that commit (01:39 UTC)",
+  "read_on": "2026-12-25",
+  "version": "1.0.0-rc.18",
+  "engine_pin": "1.0.0-rc.28",
+  "pull_request_refs": 3,
+  "pull_request_refs_source": "anonymous read-only listing of remote refs; open or closed state not available",
+  "vitest": {
+    "command": "pnpm exec vitest run --maxWorkers=1 --no-file-parallelism",
+    "node": "v22.24.0",
+    "files": 12,
+    "tests": 63,
+    "passed": 63
+  },
+  "github_api": "refused in the capture environment, so stars, forks, issues and pull request state are unavailable"
+}

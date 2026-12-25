@@ -1,0 +1,81 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.310
+This file has three comments. Two no longer match the code.
+
+2
+00:00:04.310 --> 00:00:08.810
+One documents a parameter called now. The code calls it nowMs.
+
+3
+00:00:08.810 --> 00:00:12.990
+The other promises true while the function returns false.
+
+4
+00:00:13.340 --> 00:00:17.970
+Install from source, because the npm package does not exist yet.
+
+5
+00:00:17.970 --> 00:00:20.990
+You need Node 22.19 or later, and pnpm.
+
+6
+00:00:21.340 --> 00:00:27.410
+Run check. The offline flag uses built-in rules, with no model or API key.
+
+7
+00:00:27.410 --> 00:00:31.780
+It names the line, the rule and the reason for each problem.
+
+8
+00:00:31.780 --> 00:00:35.310
+It also exits with code 1, so a build can fail.
+
+9
+00:00:35.660 --> 00:00:39.580
+A dry run counts two edits and leaves the file alone.
+
+10
+00:00:39.580 --> 00:00:45.430
+Running fix for real rewrites just the two wrong words.
+
+11
+00:00:45.780 --> 00:00:48.780
+Run check once more.
+
+12
+00:00:48.780 --> 00:00:52.760
+It worked if you see zero diagnostics and exit code 0.
+
+13
+00:00:52.760 --> 00:00:55.970
+The untouched comment came from the cache.
+
+14
+00:00:56.320 --> 00:00:59.530
+The tool cannot know which side was wrong.
+
+15
+00:00:59.530 --> 00:01:03.900
+It trusted the code, so review the change before you commit.
+
+16
+00:01:04.250 --> 00:01:07.980
+External mode is optional. Two commands set it up.
+
+17
+00:01:07.980 --> 00:01:13.670
+Each comment moves to a Markdown file, tied to its function by name.
+
+18
+00:01:13.670 --> 00:01:16.880
+Render puts the comments back for reading.
+
+19
+00:01:17.230 --> 00:01:20.230
+Check, preview, fix, then check again.
+
+20
+00:01:20.230 --> 00:01:25.380
+Start offline. Connect an agent command later if you want deeper review.
