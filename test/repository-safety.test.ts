@@ -229,8 +229,10 @@ describe("external fix", () => {
 
   it("does not refresh a stale code hash when the agent rejects the unchanged comment", () =>
     withStaleSidecar(async (root, before) => {
-      const { codes, report } = await runWith(root, (req) =>
-        Effect.succeed({ ok: false, diagnostics: [], suggestedBody: req.commentBody }))
+      const { codes, report } = await runWith(
+        root,
+        (req) => Effect.succeed({ ok: false, diagnostics: [], suggestedBody: req.commentBody })
+      )
       expect(kindsOf(report)).toEqual([])
       expect(await readTree(root)).toEqual(before)
       expect(codes).toEqual(["stale-code-hash"])
@@ -259,8 +261,10 @@ describe("external fix", () => {
 
   it("writes a rewritten body to the sidecar and leaves the source alone", () =>
     withStaleSidecar(async (root, before) => {
-      const { codes, report } = await runWith(root, () =>
-        Effect.succeed({ ok: true, diagnostics: [], suggestedBody: "Fees now use the 5x tier." }))
+      const { codes, report } = await runWith(
+        root,
+        () => Effect.succeed({ ok: true, diagnostics: [], suggestedBody: "Fees now use the 5x tier." })
+      )
       expect(kindsOf(report)).toEqual(["update-comment", "refresh-code-hash"])
       expect(codes).toEqual([])
       const after = await readTree(root)
@@ -285,8 +289,10 @@ describe("external fix", () => {
 
   it("surfaces an agent failure and leaves the stale sidecar untouched", () =>
     withStaleSidecar(async (root, before) => {
-      const { codes, report } = await runWith(root, () =>
-        Effect.fail(new Agent.AgentError({ message: "agent unavailable" })))
+      const { codes, report } = await runWith(
+        root,
+        () => Effect.fail(new Agent.AgentError({ message: "agent unavailable" }))
+      )
       expect(report._tag).toBe("Failure")
       expect(await readTree(root)).toEqual(before)
       expect(codes).toEqual(["stale-code-hash"])
