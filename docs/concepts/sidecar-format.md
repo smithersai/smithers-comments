@@ -114,4 +114,4 @@ For every valid `SidecarDocument`:
 parseSidecar(formatSidecar(doc)) === doc
 ```
 
-Entries are ordered deterministically by `(resolvedLine, placementOrder, id)` where `placementOrder` is `before (0) < inline (1) < after (2)`. Files end with a single `\n`.
+Entries are ordered deterministically by `(resolvedLine, placementOrder, id)` where `placementOrder` is `before (0) < inline (1) < after (2)`. Digit runs in ids compare by value, so `retry-comment-2` precedes `retry-comment-10`. Files end with a single `\n`.
