@@ -23,13 +23,16 @@ const collectFiles = async (dir: string, exts: ReadonlyArray<string>): Promise<A
 }
 
 describe("Docs parity and splash page", () => {
-  it("ensures every relative link across README.md, docs/**/*.md, and docs/splash/index.html resolves", async () => {
+  it("checks relative links in the README, documentation, splash page and review hub", async () => {
     const mdFiles = [Path.join(pkgRoot, "README.md"), ...(await collectFiles(Path.join(pkgRoot, "docs"), [".md"]))]
     const broken: Array<string> = []
 
-    for (const file of mdFiles) {
+    const pages = ["docs/splash/index.html", "review/index.html"].map((file) => Path.join(pkgRoot, file))
+    for (const file of [...mdFiles, ...pages]) {
       const content = await Fs.readFile(file, "utf8")
-      const linkRe = /\]\(([^)#\s]+)(?:#[^)\s]*)?\)/g
+      const linkRe = file.endsWith(".html")
+        ? /\b(?:href|src)=["']([^"'#?]+)[^"']*["']/gi
+        : /\]\(([^)#\s]+)(?:#[^)\s]*)?\)/g
       for (const match of content.matchAll(linkRe)) {
         const href = match[1]!
         if (href.startsWith("http://") || href.startsWith("https://") || href.startsWith("mailto:")) continue

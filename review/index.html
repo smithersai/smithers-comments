@@ -224,10 +224,10 @@
   <body>
     <main>
       <header>
-        <div class="eyebrow">Smithers Comments · Deliverables 1–5</div>
-        <h1>Smithers Comments — Review Hub</h1>
+        <div class="eyebrow">Smithers Comments · Original project review</div>
+        <h1>Smithers Comments</h1>
         <p class="subtitle">
-          Agentic codebase comment workflows powered by <code>~/smithers</code> (workflows, content-addressed caching, and virtual files) in both <strong>inline</strong> and <strong>external</strong> (<code>.comments/</code>) modes. Every deliverable below is readable directly and available as a narrated walkthrough video.
+          See how Smithers checks comments in source files and in <code>.comments/</code> sidecars. The walkthroughs and results below capture the original implementation review.
         </p>
         <div class="badges">
           <span class="badge pass">vibelang --noEmit: 0 errors</span>
@@ -238,7 +238,7 @@
         </div>
       </header>
 
-      <h2>Video Walkthroughs (Narrated HD · H.264 + AAC)</h2>
+      <h2>Video walkthroughs</h2>
       <div class="video-grid">
         <div class="card">
           <h3 id="video-01">01 · One-Pager &amp; Product Overview</h3>
@@ -287,7 +287,8 @@
         </div>
       </div>
 
-      <h2>3-Builder Benchmark Comparison (nyc-01 · Node 26.5 · Effect 4.1.1 · Smithers rc.18)</h2>
+      <h2>Original benchmark comparison</h2>
+      <p>Node 26.5 · Effect 4.1.1 · Smithers rc.18</p>
       <div class="comparison" role="region" aria-label="Benchmark comparison" tabindex="0">
       <table>
         <thead>
@@ -384,12 +385,9 @@
         </div>
 
         <div class="card">
-          <h3>4. Synthesis &amp; Final From-Scratch Source</h3>
+          <h3>4. Design decisions and source code</h3>
           <ul class="file-list">
-            <li><a href="../REVIEW_SYNTHESIS.md">REVIEW_SYNTHESIS.md</a></li>
-            <li><a href="../implementations/gemini/NOTES.md">implementations/gemini/NOTES.md</a></li>
-            <li><a href="../implementations/fable/NOTES.md">implementations/fable/NOTES.md</a></li>
-            <li><a href="../implementations/astra/NOTES.md">implementations/astra/NOTES.md</a></li>
+            <li><a href="../REVIEW_SYNTHESIS.md">Benchmark results and design decisions</a></li>
             <li><a href="../src/index.ts">src/index.ts</a> · <a href="../src/Cli.ts">Cli.ts</a> · <a href="../src/Config.ts">Config.ts</a></li>
             <li><a href="../src/Lexer.ts">src/Lexer.ts</a> · <a href="../src/Anchor.ts">Anchor.ts</a> · <a href="../src/Sidecar.ts">Sidecar.ts</a></li>
             <li><a href="../src/VirtualFile.ts">src/VirtualFile.ts</a> · <a href="../src/Extract.ts">Extract.ts</a></li>
@@ -402,7 +400,7 @@
       </div>
 
       <footer>
-        Generated with the VibeLang <code>runthrough.py</code> pipeline (1280&times;720 animated slides + macOS TTS narration) and verified end-to-end on <code>nyc-01</code>.
+        The four narrated videos use the VibeLang <code>runthrough.py</code> pipeline. Each card links to the script and source files.
       </footer>
     </main>
   </body>
