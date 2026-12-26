@@ -23,13 +23,16 @@ const collectFiles = async (dir: string, exts: ReadonlyArray<string>): Promise<A
 }
 
 describe("Docs parity and splash page", () => {
-  it("ensures every relative link across README.md, docs/**/*.md, and docs/splash/index.html resolves", async () => {
+  it("checks relative links in the README, documentation, splash page and review hub", async () => {
     const mdFiles = [Path.join(pkgRoot, "README.md"), ...(await collectFiles(Path.join(pkgRoot, "docs"), [".md"]))]
     const broken: Array<string> = []
 
-    for (const file of mdFiles) {
+    const pages = ["docs/splash/index.html", "review/index.html"].map((file) => Path.join(pkgRoot, file))
+    for (const file of [...mdFiles, ...pages]) {
       const content = await Fs.readFile(file, "utf8")
-      const linkRe = /\]\(([^)#\s]+)(?:#[^)\s]*)?\)/g
+      const linkRe = file.endsWith(".html")
+        ? /\b(?:href|src)=["']([^"'#?]+)[^"']*["']/gi
+        : /\]\(([^)#\s]+)(?:#[^)\s]*)?\)/g
       for (const match of content.matchAll(linkRe)) {
         const href = match[1]!
         if (href.startsWith("http://") || href.startsWith("https://") || href.startsWith("mailto:")) continue
@@ -54,6 +57,18 @@ describe("Docs parity and splash page", () => {
     expect(html).toContain("External mode")
     expect(html).not.toMatch(/<script[^>]+src=["']https?:/i)
     expect(html).not.toMatch(/<link[^>]+href=["']https?:/i)
+  })
+
+  it("names every review hub video after its card heading and scopes the comparison headers", async () => {
+    const html = await Fs.readFile(Path.join(pkgRoot, "review/index.html"), "utf8")
+    const videos = html.match(/<video\b[^>]*>/g) ?? []
+    expect(videos.length).toBeGreaterThan(0)
+    for (const video of videos) {
+      const id = /aria-labelledby="([^"]+)"/.exec(video)?.[1]
+      expect(id, video).toBeDefined()
+      expect(html).toContain(`<h3 id="${id}">`)
+    }
+    expect(html.match(/<th(?![^>]*\bscope=)[\s>]/g)).toBeNull()
   })
 
   it.effect("documents every CLI subcommand shown in --help", () =>
