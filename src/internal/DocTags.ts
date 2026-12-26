@@ -4,6 +4,21 @@
  * @since 1.0.0
  */
 
+import type { SourceIndex, SymbolInfo } from "../Anchor.ts"
+
+/**
+ * Finds the callable used by structural parameter checks and offline repairs.
+ *
+ * @since 1.0.0
+ * @private
+ */
+export const paramSymbolAt = (index: SourceIndex, anchorLine: number): SymbolInfo | undefined =>
+  index.symbols.find((s) => s.callable && s.line === anchorLine) ??
+    index.symbols.find((s) =>
+      s.callable && s.line > anchorLine && s.line <= anchorLine + 2 &&
+      index.lines.slice(anchorLine - 1, s.line - 1).every((line) => /^\s*(?:@[\w$.]+(?:\([^()]*\))?)?\s*$/.test(line))
+    )
+
 /**
  * Replaces inline backtick spans with spaces so mentioned tags are never mistaken for live directives.
  *

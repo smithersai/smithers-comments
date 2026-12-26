@@ -98,7 +98,7 @@ export const extractFile = (source: string, relPath: string, config: CommentsCon
     }
   }
 
-  const cleanIndex = Anchor.indexSource(stripped.code, language)
+  const cleanIndex = Anchor.indexSource(stripped.code, language, relPath)
   const usedIds = new Set<string>()
 
   const entries: Array<Sidecar.SidecarEntry> = stripped.extracted.map((c, idx) => {

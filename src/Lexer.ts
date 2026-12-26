@@ -6,6 +6,7 @@
 
 import * as Path from "node:path"
 import { eolOf, leadingIndent, trailingNewline } from "./internal/FsSafe.ts"
+import { regexLiteralEnd } from "./internal/JsRegex.ts"
 
 /**
  * Comment syntax family detected from a source file extension.
@@ -216,46 +217,6 @@ interface RawSpan {
   readonly end: number
 }
 
-const REGEX_PRECEDER_CODES = new Set(
-  "(=,:![&|?{};~^+-*%<>".split("").map((c) => c.charCodeAt(0))
-)
-const REGEX_KEYWORDS = new Set([
-  "return",
-  "case",
-  "throw",
-  "typeof",
-  "void",
-  "delete",
-  "in",
-  "of",
-  "yield",
-  "await",
-  "new",
-  "else",
-  "do"
-])
-
-const isIdentChar = (code: number): boolean =>
-  (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || (code >= 48 && code <= 57) || code === 95 || code === 36
-
-const canStartRegex = (source: string, slashIndex: number): boolean => {
-  let i = slashIndex - 1
-  while (i >= 0) {
-    const c = source.charCodeAt(i)
-    if (c === 32 || c === 9 || c === 13 || c === 10) i--
-    else break
-  }
-  if (i < 0) return true
-  const ch = source.charCodeAt(i)
-  if (REGEX_PRECEDER_CODES.has(ch)) return true
-  if (isIdentChar(ch)) {
-    let j = i
-    while (j >= 0 && isIdentChar(source.charCodeAt(j))) j--
-    return REGEX_KEYWORDS.has(source.slice(j + 1, i + 1))
-  }
-  return false
-}
-
 const scanCStyle = (source: string, filePath: string): Array<RawSpan> => {
   const spans: Array<RawSpan> = []
   const ext = Path.extname(filePath).toLowerCase()
@@ -435,36 +396,10 @@ const scanCStyle = (source: string, filePath: string): Array<RawSpan> => {
         spans.push({ style: isDoc ? "doc" : "block", start, end: i })
         continue
       }
-      if (supportsJsRegex && canStartRegex(source, i)) {
-        let j = i + 1
-        let inClass = false
-        let valid = false
-        while (j < n && source.charCodeAt(j) !== 10 && source.charCodeAt(j) !== 13) {
-          const rc = source.charCodeAt(j)
-          if (rc === 92) {
-            j += 2
-            continue
-          }
-          if (rc === 91) inClass = true
-          else if (rc === 93) inClass = false
-          else if (rc === 47 && !inClass) {
-            j++
-            while (
-              j < n &&
-              ((source.charCodeAt(j) >= 65 && source.charCodeAt(j) <= 90) ||
-                (source.charCodeAt(j) >= 97 && source.charCodeAt(j) <= 122))
-            ) {
-              j++
-            }
-            valid = true
-            break
-          }
-          j++
-        }
-        if (valid) {
-          i = j
-          continue
-        }
+      const regexEnd = supportsJsRegex ? regexLiteralEnd(source, i) : undefined
+      if (regexEnd !== undefined) {
+        i = regexEnd
+        continue
       }
     }
 

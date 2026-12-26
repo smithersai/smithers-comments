@@ -30,6 +30,7 @@ export interface ValidationRequest {
   readonly anchoredCodeRegion: string
   readonly rubric: string
   readonly modelId: string
+  readonly parameterNames?: ReadonlyArray<string>
 }
 
 /**
@@ -137,6 +138,11 @@ const restatesCode = (body: string, codeRegion: string): boolean => {
   return words.every((w) => known.has(stem(w)))
 }
 
+// An anchor can end inside an early-exit branch. Only contradict a comment
+// when the entire body consists of a single literal return.
+const literalReturn = (region: string): string | undefined =>
+  /^[^{}]*\)\s*(?::\s*[\w$.]+)?\s*\{\s*return[ \t]+(true|false|null|undefined|\d+)\s*;?\s*\}\s*;?\s*$/.exec(region)?.[1]
+
 const heuristicValidate = (req: ValidationRequest): ValidationResponse => {
   const diagnostics: Array<Diagnostic> = []
   const trimmed = req.commentBody.trim()
@@ -160,21 +166,15 @@ const heuristicValidate = (req: ValidationRequest): ValidationResponse => {
     )
   }
 
-  // Catch clear single-return literal contradictions (e.g. "returns true" when body has only "return false")
-  const claimedReturn = /\breturns?\s+(true|false|null|undefined|\d+)\b/i.exec(trimmed)
-  const actualReturn = /\breturn\s+(true|false|null|undefined|\d+)\s*[;}\n]?/.exec(req.anchoredCodeRegion)
-  if (
-    claimedReturn !== null &&
-    actualReturn !== null &&
-    claimedReturn[1]!.toLowerCase() !== actualReturn[1]! &&
-    (req.anchoredCodeRegion.match(/\breturn\b/g)?.length ?? 0) === 1
-  ) {
+  const claimedReturn = /\breturns?\s+(true|false|null|undefined|\d+)\b(?!\.\d)/i.exec(trimmed)
+  const actualReturn = literalReturn(req.anchoredCodeRegion)
+  if (claimedReturn !== null && actualReturn !== undefined && claimedReturn[1]!.toLowerCase() !== actualReturn) {
     diagnostics.push(
       diagnostic(
         req.path,
         1,
         "stale-comment",
-        `Comment claims return value '${claimedReturn[1]}', but anchored code returns '${actualReturn[1]}'.`,
+        `Comment claims return value '${claimedReturn[1]}', but anchored code returns '${actualReturn}'.`,
         req.commentId
       )
     )
@@ -194,19 +194,21 @@ const heuristicFix = (req: ValidationRequest, diagnostics: ReadonlyArray<Diagnos
 
   let body = req.commentBody
   if (codes.has("stale-param")) {
-    const syms = Anchor.extractSymbols(req.anchoredCodeRegion, req.language)
-    const callable = syms.find((s) => s.callable && s.paramsComplete) ?? syms[0]
-    if (callable !== undefined && callable.params.length > 0) {
-      body = DocTags.repairParamTags(body, callable.params)
+    const callable = req.parameterNames === undefined
+      ? Anchor.extractSymbols(req.anchoredCodeRegion, req.language, req.path).find((s) => s.callable)
+      : undefined
+    const params = req.parameterNames ?? (callable?.paramsComplete ? callable.params : [])
+    if (params.length > 0) {
+      body = DocTags.repairParamTags(body, params)
     }
   }
   if (codes.has("malformed-param")) {
     body = body.replace(/^\s*@param\s*$/gm, "").trim()
   }
   if (codes.has("stale-comment")) {
-    const actual = /\breturn\s+(true|false|null|undefined|\d+)\s*[;}\n]?/.exec(req.anchoredCodeRegion)?.[1]
+    const actual = literalReturn(req.anchoredCodeRegion)
     if (actual !== undefined) {
-      body = body.replace(/\b(returns?\s+)(true|false|null|undefined|\d+)\b/i, `$1${actual}`)
+      body = body.replace(/\b(returns?\s+)(true|false|null|undefined|\d+)\b(?!\.\d)/i, `$1${actual}`)
     }
   }
 
