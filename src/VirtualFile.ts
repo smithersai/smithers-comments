@@ -168,7 +168,7 @@ export const projectFileSync = (
   if (sidecar === undefined || sidecar.entries.length === 0) return emptyProjection()
 
   const language: LanguageFamily = detectLanguage(filePath) ?? "c-style"
-  const index = indexSource(source, language)
+  const index = indexSource(source, language, filePath)
   const lines = index.lines
   const onUnresolved = options?.onUnresolved ?? "fail"
 

@@ -145,7 +145,33 @@ interface ShellFrame {
   depth: number
 }
 
-const SHELL_HEREDOC = /<<(-?)[ \t]*((?:\\.|'[^'\r\n]*'|"[^"\r\n]*"|[^\s;&|<>()'"\\`])+)/y
+const SHELL_HEREDOC = /<<(-?)[ \t]*/y
+
+// Heredoc words concatenate quoted and unquoted parts. A backslash inside single quotes
+// is literal. In double quotes it only escapes a small set of shell characters.
+const heredocAt = (source: string, at: number): { tag: string; tabs: boolean; end: number } | undefined => {
+  const prefix = matchAt(SHELL_HEREDOC, source, at)
+  if (prefix === null) return undefined
+  const start = at + prefix[0].length
+  let i = start
+  let quote = ""
+  let tag = ""
+  while (i < source.length && !isEol(source[i])) {
+    const ch = source[i]!
+    if (quote === "" && (isBlank(ch) || ";&|<>()`".includes(ch))) break
+    if (ch === quote) quote = ""
+    else if (quote === "" && (ch === "'" || ch === "\"")) quote = ch
+    else if (ch === "\\" && quote !== "'" && i + 1 < source.length && !isEol(source[i + 1])) {
+      const escaped = source[++i]!
+      if (quote === "\"" && !"$`\"\\".includes(escaped)) tag += "\\"
+      tag += escaped
+    } else tag += ch
+    i++
+  }
+  if (i === start || quote !== "") return undefined
+  return { tag, tabs: prefix[1] === "-", end: i }
+}
+
 const SHELL_CASE = /case[ \t]+[^\r\n]*?[ \t]in(?=\s)/y
 const SHELL_ESAC = /esac(?=[\s;&|)]|$)/y
 
@@ -222,15 +248,15 @@ const scanShell = (source: string): Spans => {
       if (wordStart && next === "(") open("group", ")", 2, 1)
       else open(!wordStart && "?*+@!".includes(source[i - 1]!) ? "group" : "command", ")", 1)
     } else {
-      const heredoc = matchAt(SHELL_HEREDOC, source, i)
-      if (heredoc !== null) heredocs.push({ tag: heredoc[2]!.replace(/\\(.)|['"]/g, "$1"), tabs: heredoc[1] === "-" })
+      const heredoc = heredocAt(source, i)
+      if (heredoc !== undefined) heredocs.push(heredoc)
       if (wordStart && frame?.close === ")") {
         // Inside `$(...)`, the `)` that ends a case pattern does not close the substitution.
         if (matchAt(SHELL_CASE, source, i) !== null) frame.depth++
         else if (frame.depth > 0 && matchAt(SHELL_ESAC, source, i) !== null) frame.depth--
       }
-      wordStart = heredoc === null && (isBlank(ch) || ";&|<>)".includes(ch))
-      i += heredoc?.[0].length ?? 1
+      wordStart = heredoc === undefined && (isBlank(ch) || ";&|<>)".includes(ch))
+      i = heredoc?.end ?? (i + 1)
     }
   }
   // Positions after a quote or substitution that never closed cannot be trusted.

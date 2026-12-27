@@ -41,6 +41,18 @@ const cases: ReadonlyArray<readonly [name: string, file: string, lines: Readonly
     "e=$(case $a in x) echo ' # kept' ;; esac) # REAL",
     "f=`echo 1 # kept`"
   ]],
+  ["single-quoted delimiter with a backslash", "a.sh", ["cat <<'A\\B'", "AB", "# kept", "A\\B", "# REAL"]],
+  ["double-quoted delimiter with a literal backslash", "a.bash", ["cat <<\"A\\B\"", "AB", "# kept", "A\\B", "# REAL"]],
+  ["literal quote in a delimiter", "a.sh", ["cat <<'A\"B'", "AB", "# kept", "A\"B", "# REAL"]],
+  ["escaped double quote in a delimiter", "a.bash", ["cat <<\"A\\\"B\"", "AB", "# kept", "A\"B", "# REAL"]],
+  ["mixed quoted delimiter and two heredocs", "a.sh", [
+    "cat <<'E'\\N\"D\" <<B # REAL",
+    "# kept",
+    "END",
+    "# kept",
+    "B",
+    "# REAL"
+  ]],
   ["shell heredocs", "a.zsh", [
     "cat <<EOF | tr a b # REAL",
     "# kept",

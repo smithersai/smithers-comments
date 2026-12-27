@@ -55,3 +55,16 @@ describe("Config", () => {
       }
     }))
 })
+
+describe("Config output path confinement", () => {
+  it.effect("rejects unsafe cacheFile and virtualOutDir values and names the offending field", () =>
+    Effect.gen(function*() {
+      for (const field of ["cacheFile", "virtualOutDir"]) {
+        for (const value of ["../escape", "/abs/path"]) {
+          const error = yield* Effect.flip(Config.parseConfig(JSON.stringify({ [field]: value })))
+          expect(error).toBeInstanceOf(Config.ConfigError)
+          expect(error.message).toBe(`${field} must be a safe repo-relative path: ${value}`)
+        }
+      }
+    }))
+})

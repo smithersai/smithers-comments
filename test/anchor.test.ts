@@ -58,6 +58,86 @@ describe("Anchor", () => {
     })
   })
 
+  it.each([
+    {
+      description: "callback types that return another callback",
+      source: "function compose(callback: (x: number) => (y: number) => string, fallback: string) {}",
+      name: "compose",
+      params: ["callback", "fallback"]
+    },
+    {
+      description: "nested call defaults with quoted delimiters",
+      source: "function connect(options = configure(read(\"),\\\"[\"), { choices: [1, 2] }), retries = 3) {}",
+      name: "connect",
+      params: ["options", "retries"]
+    },
+    {
+      description: "nested generics with a function type as a type argument",
+      source: "function load<T extends Map<string, Set<number>>>(factory: Map<(key: string) => T, T>, key: string) {}",
+      name: "load",
+      params: ["factory", "key"]
+    },
+    {
+      description: "multiline signatures with CRLF, tabs, and masked comments",
+      source: [
+        "function run (",
+        "\thandler : (value: number) => void, /* unmatched ) , > */",
+        "\tlimit ? : number,",
+        ") {}"
+      ].join("\r\n"),
+      name: "run",
+      params: ["handler", "limit"]
+    },
+    {
+      description: "async arrows with generic call defaults",
+      source: "const wrap = async (value = create<string, number>(read()), debug = false) => value",
+      name: "wrap",
+      params: ["value", "debug"]
+    },
+    {
+      description: "methods with nested callbacks and rest parameters",
+      source: "  run(visit: (item: [number, number]) => void, ...items: Array<number>) {}",
+      name: "run",
+      params: ["visit", "items"]
+    },
+    {
+      description: "Java constructor parameters declared with types first",
+      source: "class Cache {\n  public Cache(java.util.Map<String, Integer> entries, int capacity) {}\n}",
+      file: "Cache.java",
+      name: "Cache",
+      params: ["entries", "capacity"]
+    },
+    {
+      description: "Java constructors with annotated arrays, varargs, and throws clauses",
+      source: [
+        "class Loader {",
+        "\tLoader(@Named(\"rows,)\") final int rows[],",
+        "\t       String...names) throws java.io.IOException {}",
+        "}"
+      ].join("\n"),
+      file: "Loader.java",
+      name: "Loader",
+      params: ["rows", "names"]
+    },
+    {
+      description: "incomplete bindings when a parameter is destructured",
+      source: "function open({ path }: Options, mode = read(\"a\", \"b\")) {}",
+      name: "open",
+      params: ["mode"],
+      complete: false
+    },
+    {
+      description: "signatures that exceed the scan limit",
+      source: `function oversized(callback = make("${"x".repeat(9000)}"), limit = 1) {}`,
+      name: "oversized",
+      params: [],
+      complete: false
+    }
+  ])("extracts parameter names for $description", ({ complete, file, name, params, source }) => {
+    const symbol = Anchor.extractSymbols(source, "c-style", file).find((s) => s.callable && s.name === name)
+    expect(symbol).toMatchObject({ params, paramsComplete: complete ?? true })
+  })
+
   it.effect("resolves symbol anchors even after lines shift above the declaration", () =>
     Effect.gen(function*() {
       const shifted = "\n\n\n" + tsSource

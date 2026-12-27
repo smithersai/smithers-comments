@@ -216,3 +216,66 @@ it.effect("persists prototype-named verdicts as own JSON properties", () =>
       yield* Effect.promise(() => Fs.rm(dir, { recursive: true, force: true }))
     }
   }))
+
+it.effect("never repairs a neighboring signature or a partial return from a five-line excerpt", () =>
+  Effect.gen(function*() {
+    const dir = yield* Effect.promise(() => Fs.mkdtemp(Path.join(Os.tmpdir(), "sc-boundaries-")))
+    try {
+      const cases = [
+        [
+          "/** Returns true when every item is valid. */",
+          "export function allValid(items: boolean[]) {",
+          "  for (const item of items) {",
+          "    if (!item) {",
+          "      return false",
+          "    }",
+          "  }",
+          "  return true",
+          "}"
+        ],
+        [
+          "export interface Hooks {",
+          "  /** @param error The failure */",
+          "  onError: (error: Error) => void",
+          "  retry(count: number): void",
+          "}",
+          "export function run() {}"
+        ],
+        [
+          "/** @param size Buffer size */",
+          "export const alloc = (size = 1 << 10) => size",
+          "export const id = (value: number) => value"
+        ],
+        [
+          "/** Returns 1.5 units. */",
+          "export function price() { return 1.5 }"
+        ],
+        [
+          "/** Returns true for the selected option. */",
+          "function selected() { return false || active }"
+        ]
+      ]
+      const src = Path.join(dir, "src")
+      yield* Effect.promise(() => Fs.mkdir(src))
+      for (const [i, lines] of cases.entries()) {
+        yield* Effect.promise(() => Fs.writeFile(Path.join(src, "case" + i + ".ts"), lines.join("\n")))
+      }
+      const wrong = Path.join(src, "wrong.ts")
+      yield* Effect.promise(() =>
+        Fs.writeFile(wrong, "/** Returns true. */\nexport function disabled() { return false }\n")
+      )
+      const config = Config.defaultConfig
+      const layer = Layer.merge(Agent.heuristicLayer, Cache.memoryCacheLayer())
+      const result = yield* Flows.runFixRepository({ cwd: dir, config, dryRun: false }).pipe(Effect.provide(layer))
+      expect(result.editsApplied).toBe(1)
+      expect(yield* Effect.promise(() => Fs.readFile(wrong, "utf8"))).toContain("Returns false.")
+      for (const [i, lines] of cases.entries()) {
+        const text = yield* Effect.promise(() => Fs.readFile(Path.join(src, "case" + i + ".ts"), "utf8"))
+        expect(text).toBe(lines.join("\n"))
+      }
+      const after = yield* Flows.runCheckRepository({ cwd: dir, config }).pipe(Effect.provide(layer))
+      expect(after.ok).toBe(true)
+    } finally {
+      yield* Effect.promise(() => Fs.rm(dir, { recursive: true, force: true }))
+    }
+  }))

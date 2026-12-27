@@ -17,6 +17,7 @@ import * as Fs from "node:fs/promises"
 import * as Agent from "./Agent.ts"
 import * as Cache from "./Cache.ts"
 import type * as Config from "./Config.ts"
+import { paramSymbolAt } from "./internal/DocTags.ts"
 import { atomicWrite, confinedPath, io } from "./internal/FsSafe.ts"
 import * as Repair from "./internal/Repair.ts"
 import type { RepairEdit } from "./internal/Repair.ts"
@@ -57,6 +58,11 @@ const RequestSchema = Schema.Struct({
   modelId: Schema.String
 })
 
+const FixRequestSchema = Schema.Struct({
+  ...RequestSchema.fields,
+  parameterNames: Schema.optionalKey(Schema.Array(Schema.String))
+})
+
 const ResponseSchema = Schema.Struct({
   ok: Schema.Boolean,
   diagnostics: Schema.Array(DiagnosticSchema),
@@ -89,7 +95,7 @@ const CheckBatchResultSchema = Schema.Struct({
 
 const FixItemSchema = Schema.Struct({
   key: Schema.String,
-  request: RequestSchema,
+  request: FixRequestSchema,
   diagnostics: Schema.Array(DiagnosticSchema)
 })
 
@@ -193,7 +199,7 @@ export const StoreVerdictAction = Action.make("comments/StoreVerdict", {
  * @category workflows
  */
 export const FixCommentAction = Action.make("comments/FixComment", {
-  payload: { request: RequestSchema, diagnostics: Schema.Array(DiagnosticSchema) },
+  payload: { request: FixRequestSchema, diagnostics: Schema.Array(DiagnosticSchema) },
   success: ResponseSchema,
   error: Agent.AgentError
 })
@@ -449,7 +455,12 @@ export const runCheckRepository = (options: {
           rubric: config.rubric,
           modelId: config.model
         }
-        const cacheKey = Cache.computeCacheKey({ ...request, mode: config.mode })
+        // Do not reuse a heuristic verdict made before the complete-body check.
+        const cacheKey = Cache.computeCacheKey({
+          ...request,
+          mode: config.mode,
+          modelId: config.agent === "heuristic" ? "heuristic-v2:" + config.model : config.model
+        })
         const cached = noCache ? undefined : yield* cache.get(cacheKey)
         if (cached !== undefined) {
           cacheHits++
@@ -592,6 +603,7 @@ export const runFixRepository = (options: {
         for (const bound of stage1.comments) {
           const cDiags = diagsById.get(bound.id)
           if (!cDiags || cDiags.length === 0) continue
+          const callable = paramSymbolAt(stage1.index, bound.anchorLine)
           fixItems.push({
             key: bound.id,
             request: {
@@ -602,7 +614,8 @@ export const runFixRepository = (options: {
               commentBody: bound.body,
               anchoredCodeRegion: bound.codeRegion,
               rubric: config.rubric,
-              modelId: config.model
+              modelId: config.model,
+              parameterNames: callable?.paramsComplete ? callable.params : []
             },
             diagnostics: cDiags
           })
@@ -659,6 +672,7 @@ export const runFixRepository = (options: {
             validatedIds.add(bound.id)
             continue
           }
+          const callable = paramSymbolAt(stage1.index, bound.anchorLine)
           fixItems.push({
             key: bound.id,
             request: {
@@ -669,7 +683,8 @@ export const runFixRepository = (options: {
               commentBody: bound.body,
               anchoredCodeRegion: bound.codeRegion,
               rubric: config.rubric,
-              modelId: config.model
+              modelId: config.model,
+              parameterNames: callable?.paramsComplete ? callable.params : []
             },
             diagnostics: cDiags
           })
