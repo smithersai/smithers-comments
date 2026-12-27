@@ -7,6 +7,7 @@
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import { linesOf, sha256 } from "./internal/FsSafe.ts"
+import { regexLiteralEnd } from "./internal/JsRegex.ts"
 import { lexComments } from "./Lexer.ts"
 import type { LanguageFamily, LexedComment } from "./Lexer.ts"
 
@@ -88,45 +89,90 @@ const NOT_DECLS = new Set([
   "default"
 ])
 
-const parseParamList = (raw: string): { readonly params: Array<string>; readonly complete: boolean } => {
-  if (raw.trim().length === 0) return { params: [], complete: true }
+const SIGNATURE_SCAN_LIMIT = 8192
+
+type SignatureSyntax = "js" | "java" | "rust" | "other"
+
+/** Reads a delimited list and splits only on commas in its outermost parameter list. */
+const scanList = (
+  text: string,
+  syntax: SignatureSyntax
+): { readonly end: number; readonly parts: Array<string>; readonly complete: boolean } | undefined => {
+  const root = text[0] === "<" ? ">" : ")"
+  const closers: Array<string> = [root]
   const parts: Array<string> = []
-  let depth = 0
+  let partStart = 1
   let quote = ""
-  let cur = ""
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i]!
+  let inDefault = false
+  let complete = true
+  for (let i = partStart; i < text.length; i++) {
+    const ch = text[i]!
     if (quote !== "") {
-      if (ch === "\\" && i + 1 < raw.length) {
-        cur += ch + raw[++i]!
-        continue
-      }
-      if (ch === quote) quote = ""
-      cur += ch
+      if (ch === "\\") i++
+      else if (ch === quote) quote = ""
       continue
     }
     if (ch === "\"" || ch === "'" || ch === "`") {
+      if (syntax === "rust" && ch === "'" && /^'\w+\b(?!')/.test(text.slice(i))) continue
       quote = ch
-      cur += ch
       continue
     }
-    if (ch === "(" || ch === "[" || ch === "{" || ch === "<") depth++
-    else if (ch === ")" || ch === "]" || ch === "}" || ch === ">") depth = Math.max(0, depth - 1)
-    else if (ch === "," && depth === 0) {
-      parts.push(cur)
-      cur = ""
-      continue
+    if (inDefault && syntax === "js" && ch === "/") {
+      const end = regexLiteralEnd(text, i)
+      if (end !== undefined) {
+        i = end - 1
+        continue
+      }
     }
-    cur += ch
+    const outer = closers.length === 1
+    const expected = closers.at(-1)
+    if (ch === "(") closers.push(")")
+    else if (ch === "[") closers.push("]")
+    else if (ch === "{") closers.push("}")
+    else if (ch === "<" && (outer || expected === ">")) closers.push(">")
+    else if (
+      ch === ")" || ch === "]" || ch === "}" ||
+      (ch === ">" && expected === ">" && text[i - 1] !== "=" && text[i - 1] !== "-")
+    ) {
+      if (ch !== expected) return undefined
+      if (outer) {
+        if (root === ")") parts.push(text.slice(partStart, i))
+        return { end: i + 1, parts, complete }
+      }
+      closers.pop()
+    } else if (root === ")" && ch === "," && outer) {
+      parts.push(text.slice(partStart, i))
+      partStart = i + 1
+      inDefault = false
+    } else if (root === ")" && ch === "=" && text[i + 1] !== ">") {
+      if (outer) inDefault = true
+      // A comparison in a default can look like a generic list spanning another parameter.
+      else if (expected === ">" && inDefault) complete = false
+    }
   }
-  if (cur.trim().length > 0) parts.push(cur)
+  return undefined
+}
 
+const parseParamList = (
+  parts: ReadonlyArray<string>,
+  java: boolean
+): { readonly params: Array<string>; readonly complete: boolean } => {
   const params: Array<string> = []
   let complete = true
 
   for (const part of parts) {
     const trimmed = part.trim()
     if (trimmed.length === 0) continue
+    if (java) {
+      const declaration = trimmed.replace(/(?:\[\s*\]\s*)+$/, "").trimEnd()
+      const name = /[A-Za-z_$][\w$]*$/.exec(declaration)
+      if (name && name.index > 0 && /[\s.>\]]/.test(declaration[name.index - 1]!)) {
+        if (name[0] !== "this") params.push(name[0])
+      } else {
+        complete = false
+      }
+      continue
+    }
     if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
       complete = false
       continue
@@ -149,10 +195,40 @@ const parseParamList = (raw: string): { readonly params: Array<string>; readonly
   return { params, complete }
 }
 
+const callableSymbol = (
+  name: string,
+  line: number,
+  signature: string,
+  kind: "function" | "arrow" | "method",
+  syntax: SignatureSyntax = "js"
+): SymbolInfo | undefined => {
+  const generics = signature.startsWith("<") ? scanList(signature, syntax) : undefined
+  const parameters = generics === undefined ? signature : signature.slice(generics.end).trimStart()
+  if (!parameters.startsWith("(")) return undefined
+  const list = scanList(parameters, syntax)
+  if (kind !== "function") {
+    if (list === undefined) return undefined
+    const suffix = parameters.slice(list.end)
+    if (kind === "arrow" && !/^\s*(?::[^=\r\n;]+)?=>/.test(suffix)) return undefined
+    if (
+      kind === "method" && !/^\s*(?::[^{\r\n;]+)?\{/.test(suffix) &&
+      !(syntax === "java" && /^\s+throws\s+[\w$.,\s]+\{/.test(suffix))
+    ) return undefined
+  }
+  const parsed = parseParamList(list?.parts ?? [], syntax === "java")
+  return {
+    name,
+    line,
+    params: parsed.params,
+    callable: true,
+    paramsComplete: list?.complete === true && parsed.complete
+  }
+}
+
 /** Replaces comments with spaces (preserving newlines) so text inside comments never creates fake symbols. */
-const maskComments = (source: string, language: LanguageFamily): string => {
+const maskComments = (source: string, language: LanguageFamily, java: boolean): string => {
   const ext = language === "hash" ? "py" : language === "dash" ? "sql" : language === "markup" ? "html" : "ts"
-  const comments = lexComments(source, `mask.${ext}`).comments
+  const comments = lexComments(source, java ? "mask.java" : `mask.${ext}`).comments
   if (comments.length === 0) return source
   const out: Array<string> = []
   let cursor = 0
@@ -176,57 +252,49 @@ const maskComments = (source: string, language: LanguageFamily): string => {
  * @since 1.0.0
  * @category anchors
  */
-export const extractSymbols = (source: string, language: LanguageFamily): ReadonlyArray<SymbolInfo> => {
-  const masked = maskComments(source, language)
-  const lines = linesOf(masked)
+export const extractSymbols = (
+  source: string,
+  language: LanguageFamily,
+  filePath?: string
+): ReadonlyArray<SymbolInfo> => {
+  const java = language === "c-style" && filePath?.toLowerCase().endsWith(".java") === true
+  const lines = linesOf(maskComments(source, language, java))
+  const masked = language === "c-style" ? lines.join("\n") : ""
   const symbols: Array<SymbolInfo> = []
+  let offset = 0
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!
+    const lineOffset = offset
+    offset += line.length + 1
     const trimmed = line.trim()
     if (trimmed.length === 0) continue
     const lineNum = i + 1
 
     if (language === "c-style") {
-      let m =
-        /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:async\s+)?function\s*\*?\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\(([^)]*)\)/
+      const start = lineOffset + line.length - line.trimStart().length
+      let m = /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:async\s+)?function\s*\*?\s+([A-Za-z_$][\w$]*)\s*(?=[(<])/
+        .exec(trimmed)
+      const rust = m === null
+        ? /^(?:pub(?:\([^)]*\))?\s+)?(?:default\s+)?(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+([A-Za-z_]\w*)\s*(?=[(<])/
           .exec(trimmed)
+        : null
+      const syntax = m !== null ? "js" : rust !== null ? "rust" : "other"
+      m = m ?? rust ??
+        /^func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*(?=\()/.exec(trimmed)
       if (m) {
-        const parsed = parseParamList(m[2] ?? "")
-        symbols.push({
-          name: m[1]!,
-          line: lineNum,
-          params: parsed.params,
-          callable: true,
-          paramsComplete: parsed.complete
-        })
-        continue
-      }
-      m = /^func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\(([^)]*)\)/.exec(trimmed)
-      if (m) {
-        const parsed = parseParamList(m[2] ?? "")
-        symbols.push({
-          name: m[1]!,
-          line: lineNum,
-          params: parsed.params,
-          callable: true,
-          paramsComplete: parsed.complete
-        })
-        continue
-      }
-      m =
-        /^(?:pub(?:\([^)]*\))?\s+)?(?:default\s+)?(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+([A-Za-z_]\w*)\s*(?:<[^>]*>)?\s*\(([^)]*)\)/
-          .exec(trimmed)
-      if (m) {
-        const parsed = parseParamList(m[2] ?? "")
-        symbols.push({
-          name: m[1]!,
-          line: lineNum,
-          params: parsed.params,
-          callable: true,
-          paramsComplete: parsed.complete
-        })
-        continue
+        const opening = start + m[0].length
+        const symbol = callableSymbol(
+          m[1]!,
+          lineNum,
+          masked.slice(opening, opening + SIGNATURE_SCAN_LIMIT),
+          "function",
+          syntax
+        )
+        if (symbol !== undefined) {
+          symbols.push(symbol)
+          continue
+        }
       }
       m =
         /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:pub(?:\([^)]*\))?\s+)?(?:class|interface|type|enum|struct|trait|impl|contract|library)\s+([A-Za-z_$][\w$]*)/
@@ -235,51 +303,46 @@ export const extractSymbols = (source: string, language: LanguageFamily): Readon
         symbols.push({ name: m[1]!, line: lineNum, params: [], callable: false, paramsComplete: true })
         continue
       }
-      m =
-        /^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:<[^>]*>)?\s*\(([^)]*)\)\s*(?::[^=]+)?=>/
-          .exec(trimmed)
+      m = /^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s*)?(?=[(<])/
+        .exec(trimmed)
       if (m) {
-        const parsed = parseParamList(m[2] ?? "")
-        symbols.push({
-          name: m[1]!,
-          line: lineNum,
-          params: parsed.params,
-          callable: true,
-          paramsComplete: parsed.complete
-        })
-        continue
+        const opening = start + m[0].length
+        const symbol = callableSymbol(m[1]!, lineNum, masked.slice(opening, opening + SIGNATURE_SCAN_LIMIT), "arrow")
+        if (symbol !== undefined) {
+          symbols.push(symbol)
+          continue
+        }
       }
       m = /^(?:export\s+)?(?:declare\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\b/.exec(trimmed)
       if (m) {
         symbols.push({ name: m[1]!, line: lineNum, params: [], callable: false, paramsComplete: true })
         continue
       }
-      m =
-        /^\s+(?:(?:public|private|protected|static|readonly|override|async|get|set)\s+)*([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\(([^)]*)\)\s*(?::[^{]+)?\{/
-          .exec(line)
-      if (m && !NOT_DECLS.has(m[1]!)) {
-        const parsed = parseParamList(m[2] ?? "")
-        symbols.push({
-          name: m[1]!,
-          line: lineNum,
-          params: parsed.params,
-          callable: true,
-          paramsComplete: parsed.complete
-        })
-        continue
+      m = /^(?:(?:public|private|protected|static|readonly|override|async|get|set)\s+)*([A-Za-z_$][\w$]*)\s*(?=[(<])/
+        .exec(trimmed)
+      if (m && (java || start > lineOffset) && !NOT_DECLS.has(m[1]!)) {
+        const opening = start + m[0].length
+        const symbol = callableSymbol(
+          m[1]!,
+          lineNum,
+          masked.slice(opening, opening + SIGNATURE_SCAN_LIMIT),
+          "method",
+          java ? "java" : "js"
+        )
+        if (symbol !== undefined) {
+          symbols.push(symbol)
+          continue
+        }
       }
     } else if (language === "hash") {
-      let m = /^(?:async\s+)?def\s+([A-Za-z_]\w*[?!]?)\s*\(([^)]*)\)/.exec(trimmed)
+      let m = /^(?:async\s+)?def\s+([A-Za-z_]\w*[?!]?)\s*(?=\([^)]*\))/.exec(trimmed)
       if (m) {
-        const parsed = parseParamList(m[2] ?? "")
-        symbols.push({
-          name: m[1]!,
-          line: lineNum,
-          params: parsed.params,
-          callable: true,
-          paramsComplete: parsed.complete
-        })
-        continue
+        const signature = trimmed.slice(m[0].length, m[0].length + SIGNATURE_SCAN_LIMIT)
+        const symbol = callableSymbol(m[1]!, lineNum, signature, "function", "other")
+        if (symbol !== undefined) {
+          symbols.push(symbol)
+          continue
+        }
       }
       m = /^(?:class|module)\s+([A-Za-z_][\w:]*)/.exec(trimmed)
       if (m) {
@@ -292,17 +355,14 @@ export const extractSymbols = (source: string, language: LanguageFamily): Readon
         continue
       }
     } else if (language === "dash") {
-      let m = /^(?:local\s+)?function\s+([A-Za-z_][\w.:]*)\s*\(([^)]*)\)/.exec(trimmed)
+      let m = /^(?:local\s+)?function\s+([A-Za-z_][\w.:]*)\s*(?=\([^)]*\))/.exec(trimmed)
       if (m) {
-        const parsed = parseParamList(m[2] ?? "")
-        symbols.push({
-          name: m[1]!,
-          line: lineNum,
-          params: parsed.params,
-          callable: true,
-          paramsComplete: parsed.complete
-        })
-        continue
+        const signature = trimmed.slice(m[0].length, m[0].length + SIGNATURE_SCAN_LIMIT)
+        const symbol = callableSymbol(m[1]!, lineNum, signature, "function", "other")
+        if (symbol !== undefined) {
+          symbols.push(symbol)
+          continue
+        }
       }
       m =
         /^CREATE\s+(?:OR\s+REPLACE\s+)?(?:TABLE|VIEW|FUNCTION|PROCEDURE|INDEX)\s+(?:IF\s+NOT\s+EXISTS\s+)?["`]?([\w.]+)/i
@@ -399,9 +459,9 @@ export interface SourceIndex {
  * @since 1.0.0
  * @category anchors
  */
-export const indexSource = (source: string, language: LanguageFamily): SourceIndex => {
+export const indexSource = (source: string, language: LanguageFamily, filePath?: string): SourceIndex => {
   const lines = linesOf(source)
-  const symbols = extractSymbols(source, language)
+  const symbols = extractSymbols(source, language, filePath)
   const symbolsByName = new Map<string, Array<number>>()
   for (const s of symbols) {
     const list = symbolsByName.get(s.name)

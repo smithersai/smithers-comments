@@ -5,6 +5,7 @@ import * as Os from "node:os"
 import * as Path from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
+import { beforeAll } from "vitest"
 import manifest from "../package.json" with { type: "json" }
 
 const execFileAsync = promisify(execFile)
@@ -145,6 +146,198 @@ describe("CLI E2E", () => {
       // Re-check now exits 0
       const checkAfter = await runBin(["check", "--offline", "--json"], tmp)
       expect(checkAfter.exitCode).toBe(0)
+    } finally {
+      await Fs.rm(tmp, { recursive: true, force: true })
+    }
+  })
+
+  describe("offline parameter repairs", () => {
+    // Use one real checkout and three command invocations across languages.
+    // Each case still verifies its own diagnostics and exact file contents.
+    const signatures = [
+      {
+        description: "preserves callback docs after nested function types",
+        declaration: "export function map(fn: (input: string) => (index: number) => string, value: string) {}",
+        tags: ["fn Builds a formatter for each input", "value The input to format"]
+      },
+      {
+        description: "preserves docs after calls with delimiters in strings and regex defaults",
+        declaration: "export function connect(options = setup(read(/\\)/, \"),[\")), retries = 3) {}",
+        tags: ["options Settings for the initial connection", "retries How often to retry after a failure"]
+      },
+      {
+        description: "repairs a stale tag after nested generic constraints and commas",
+        declaration: "export function load<T extends Map<string, Set<number>>>(entries: T, key: [string, number]) {}",
+        tags: ["entries Entries grouped by namespace", "index The namespace and numeric identifier"],
+        stale: "index",
+        repaired: ["entries Entries grouped by namespace", "key The namespace and numeric identifier"]
+      },
+      {
+        description: "repairs a stale arrow tag after a generic call default",
+        declaration: "export const resolve = (value = create<string, number>(read()), strict = true) => value",
+        tags: ["value The value to resolve", "validate Whether to reject unknown entries"],
+        stale: "validate",
+        repaired: ["value The value to resolve", "strict Whether to reject unknown entries"]
+      },
+      {
+        description: "renames a stale method tag alongside a nested callback",
+        container: "class Worker {",
+        declaration: "  run(task: (items: [string, number]) => Promise<void>, signal?: AbortSignal) {}",
+        tags: ["task Invoked with the next queued item", "token Cancels pending work"],
+        stale: "token",
+        repaired: ["task Invoked with the next queued item", "signal Cancels pending work"]
+      },
+      {
+        description: "preserves Java constructor docs when parameter types precede names",
+        file: "Cache.java",
+        container: "class Cache {",
+        declaration: "    public Cache(Map<String, List<Integer>> entries, int capacity) {}",
+        tags: ["entries The entries used to seed the cache", "capacity Maximum number of retained entries"]
+      },
+      {
+        description: "repairs a Java constructor tag with annotations, arrays, and varargs",
+        file: "Loader.java",
+        container: "class Loader {",
+        declaration: [
+          "\tLoader(@Named(\"rows,)\") final int rows[],",
+          "\t       String...labels) throws java.io.IOException {}"
+        ].join("\n"),
+        tags: ["rows Integer values read from the input", "names Optional labels for the values"],
+        stale: "names",
+        repaired: ["rows Integer values read from the input", "labels Optional labels for the values"]
+      },
+      {
+        description: "repairs a multiline signature using parameters outside the code excerpt",
+        declaration: [
+          "export function schedule (",
+          "\tcallback: (item: { key: [string, number] }) => void,",
+          "\toptions = setup(",
+          "\t\tread(),",
+          "\t\t{ timeout: 12 },",
+          "\t),",
+          "\tdeadline : number = 10,",
+          ") {}"
+        ].join("\n"),
+        tags: [
+          "callback Runs for each queued item",
+          "options The scheduler settings",
+          "timeout The deadline in seconds"
+        ],
+        stale: "timeout",
+        repaired: [
+          "callback Runs for each queued item",
+          "options The scheduler settings",
+          "deadline The deadline in seconds"
+        ]
+      },
+      {
+        description: "removes an orphan tag without touching correct docs for a call default",
+        declaration: "export function send(payload = encode(read(1, 2)), limit = 3) {}",
+        tags: ["payload The encoded message to send", "limit Maximum retry count", "debug Enables tracing"],
+        stale: "debug",
+        repaired: ["payload The encoded message to send", "limit Maximum retry count"]
+      }
+    ].map(({ container, declaration, file, repaired, stale, tags, description }, i) => {
+      const indent = /^\s*/.exec(declaration)?.[0] ?? ""
+      const source = (params: ReadonlyArray<string>) =>
+        [
+          ...(container ? [container] : []),
+          `${indent}/**`,
+          ...params.map((tag) => `${indent} * @param ${tag}`),
+          `${indent} */`,
+          declaration,
+          ...(container ? ["}"] : []),
+          ""
+        ].join("\n")
+      return {
+        description,
+        file: "src/" + (file ?? "signature" + i + ".ts"),
+        stale,
+        before: source(tags),
+        after: source(repaired ?? tags)
+      }
+    })
+    const saved = new Map<string, string>()
+    let diagnostics: ReadonlyArray<{ file: string; code: string; message: string }>
+    beforeAll(async () => {
+      const tmp = await Fs.mkdtemp(Path.join(Os.tmpdir(), "sc-e2e-params-"))
+      try {
+        await Fs.mkdir(Path.join(tmp, "src"))
+        for (const fixture of signatures) {
+          await Fs.writeFile(Path.join(tmp, fixture.file), fixture.before, "utf8")
+        }
+        const check = await runBin(["check", "--offline", "--json"], tmp)
+        expect(check.exitCode).toBe(1)
+        const report = JSON.parse(check.stdout)
+        expect(report.commentsChecked).toBe(signatures.length)
+        diagnostics = report.diagnostics
+        const changes = signatures.filter(({ stale }) => stale !== undefined).length
+        expect(diagnostics).toHaveLength(changes)
+        const fix = await runBin(["fix", "--offline", "--json"], tmp)
+        expect(fix.exitCode).toBe(0)
+        expect(JSON.parse(fix.stdout).editsApplied).toBe(changes)
+        for (const { file } of signatures) {
+          saved.set(file, await Fs.readFile(Path.join(tmp, file), "utf8"))
+        }
+        const after = await runBin(["check", "--offline", "--json"], tmp)
+        expect(after.exitCode).toBe(0)
+        expect(JSON.parse(after.stdout).diagnostics).toEqual([])
+      } finally {
+        await Fs.rm(tmp, { recursive: true, force: true })
+      }
+    })
+
+    it.each(signatures)("$description", ({ after, file, stale }) => {
+      const expected = stale === undefined ? [] : [
+        expect.objectContaining({
+          code: "stale-param",
+          message: expect.stringContaining(`@param ${stale} does not match`)
+        })
+      ]
+      expect(diagnostics.filter((d) => d.file === file)).toEqual(expected)
+      expect(saved.get(file)).toBe(after)
+    })
+  })
+
+  it("repairs only the stale sidecar tag for an offline callback signature", async () => {
+    const tmp = await Fs.mkdtemp(Path.join(Os.tmpdir(), "sc-e2e-params-sidecar-"))
+    try {
+      await Fs.mkdir(Path.join(tmp, "src"))
+      const declaration = "export function run(task: (job: [string, number]) => void, retries = defaults()) {}\n"
+      const path = Path.join(tmp, "src", "run.ts")
+      await Fs.writeFile(
+        path,
+        [
+          "/**",
+          " * @param task Invoked for each queued job",
+          " * @param attempts Maximum retry count",
+          " */",
+          declaration
+        ].join("\n"),
+        "utf8"
+      )
+      expect((await runBin(["init", "--mode", "external"], tmp)).exitCode).toBe(0)
+      expect((await runBin(["extract", "--json"], tmp)).exitCode).toBe(0)
+      const sidecarPath = Path.join(tmp, ".comments", "src", "run.ts.md")
+      const before = await Fs.readFile(sidecarPath, "utf8")
+
+      const check = await runBin(["check", "--offline", "--json"], tmp)
+      expect(check.exitCode).toBe(1)
+      expect(JSON.parse(check.stdout).diagnostics).toEqual([
+        expect.objectContaining({
+          code: "stale-param",
+          message: expect.stringContaining("@param attempts does not match")
+        })
+      ])
+
+      const fix = await runBin(["fix", "--offline", "--json"], tmp)
+      expect(fix.exitCode).toBe(0)
+      expect(JSON.parse(fix.stdout).editsApplied).toBe(1)
+      expect(await Fs.readFile(sidecarPath, "utf8")).toBe(before.replace("@param attempts", "@param retries"))
+      expect(await Fs.readFile(path, "utf8")).toBe(declaration)
+      const after = await runBin(["check", "--offline", "--json"], tmp)
+      expect(after.exitCode).toBe(0)
+      expect(JSON.parse(after.stdout).diagnostics).toEqual([])
     } finally {
       await Fs.rm(tmp, { recursive: true, force: true })
     }

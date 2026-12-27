@@ -6,6 +6,8 @@
     <title>Smithers Comments — Complete Review Hub</title>
     <style>
       :root {
+        color-scheme: light dark;
+        --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
         --bg: #fafafa;
         --surface: #ffffff;
         --ink: #111111;
@@ -46,7 +48,7 @@
         margin-bottom: 32px;
       }
       .eyebrow {
-        font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+        font: 600 12px/1.4 var(--mono);
         letter-spacing: 0.08em;
         text-transform: uppercase;
         color: var(--accent);
@@ -71,7 +73,7 @@
         margin-top: 16px;
       }
       .badge {
-        font: 500 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+        font: 500 12px/1 var(--mono);
         padding: 6px 10px;
         border-radius: 6px;
         border: 1px solid var(--line);
@@ -84,6 +86,7 @@
       h2 {
         margin: 40px 0 16px;
         font-size: 20px;
+        line-height: 1.3;
         letter-spacing: -0.01em;
       }
       .video-grid {
@@ -104,6 +107,7 @@
       .card h3 {
         margin: 0 0 6px;
         font-size: 16px;
+        line-height: 1.4;
       }
       .card p {
         margin: 0 0 12px;
@@ -122,9 +126,14 @@
       .card-links {
         display: flex;
         flex-wrap: wrap;
-        gap: 6px 14px;
+        gap: 4px 14px;
         margin-top: 10px;
         font-size: 13px;
+      }
+      .card-links a, .file-list a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 24px;
       }
       a {
         color: var(--accent);
@@ -139,11 +148,12 @@
         background: var(--surface);
       }
       table {
-        min-width: 46rem;
+        min-width: 44rem;
         width: 100%;
         border-collapse: separate;
         border-spacing: 0;
         font-size: 13px;
+        overflow-wrap: break-word;
       }
       th, td {
         padding: 10px 12px;
@@ -154,15 +164,22 @@
         background: var(--code-bg);
         font-weight: 600;
       }
+      tbody th { font-weight: 500; }
+      table code {
+        padding: 0;
+        background: none;
+        white-space: nowrap;
+      }
       tr > :first-child {
         position: sticky;
         left: 0;
-        max-width: 9rem;
+        min-width: 9rem;
+        max-width: 11rem;
         background: var(--code-bg);
         border-right: 1px solid var(--line);
       }
-      tr:last-child td { border-bottom: 0; }
-      .num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      tbody tr:last-child > * { border-bottom: 0; }
+      .num { font-family: var(--mono); }
       .strong { font-weight: 700; color: var(--accent); }
       .columns {
         display: grid;
@@ -175,13 +192,14 @@
         margin: 0;
       }
       ul.file-list li {
-        padding: 4px 0;
-        font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+        padding: 3px 0;
+        color: var(--muted);
+        font: 13px/1.5 var(--mono);
         border-bottom: 1px dashed var(--line);
       }
       ul.file-list li:last-child { border-bottom: 0; }
       code {
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-family: var(--mono);
         background: var(--code-bg);
         padding: 2px 5px;
         border-radius: 4px;
@@ -195,17 +213,21 @@
         font-size: 13px;
       }
       @media (hover: hover) {
-        tbody tr:hover { background: var(--accent-soft); }
+        tbody tr:hover, tbody tr:hover > th { background: var(--accent-soft); }
+      }
+      @media (pointer: coarse) {
+        .card-links a, .file-list a { min-height: 44px; }
+        .file-list li { padding: 0; }
       }
     </style>
   </head>
   <body>
     <main>
       <header>
-        <div class="eyebrow">Smithers Comments · Deliverables 1–5</div>
-        <h1>Smithers Comments — Review Hub</h1>
+        <div class="eyebrow">Smithers Comments · Original project review</div>
+        <h1>Smithers Comments</h1>
         <p class="subtitle">
-          Agentic codebase comment workflows powered by <code>~/smithers</code> (workflows, content-addressed caching, and virtual files) in both <strong>inline</strong> and <strong>external</strong> (<code>.comments/</code>) modes. Every deliverable below is readable directly and available as a narrated walkthrough video.
+          See how Smithers checks comments in source files and in <code>.comments/</code> sidecars. The walkthroughs and results below capture the original implementation review.
         </p>
         <div class="badges">
           <span class="badge pass">vibelang --noEmit: 0 errors</span>
@@ -216,12 +238,12 @@
         </div>
       </header>
 
-      <h2>Video Walkthroughs (Narrated HD · H.264 + AAC)</h2>
+      <h2>Video walkthroughs</h2>
       <div class="video-grid">
         <div class="card">
-          <h3>01 · One-Pager &amp; Product Overview</h3>
+          <h3 id="video-01">01 · One-Pager &amp; Product Overview</h3>
           <p>Inline vs. external modes, zero-config CLI verbs, sidecar format, and Smithers <code>PACKAGE.ts</code> virtual files.</p>
-          <video controls preload="metadata" src="videos/01-one-pager.mp4"></video>
+          <video controls preload="metadata" aria-labelledby="video-01" src="videos/01-one-pager.mp4"></video>
           <div class="card-links">
             <a href="../docs/splash/index.html">Open 1-Pager HTML</a>
             <a href="../README.md">README.md</a>
@@ -230,9 +252,9 @@
         </div>
 
         <div class="card">
-          <h3>02 · Docs-Driven Specification</h3>
+          <h3 id="video-02">02 · Docs-Driven Specification</h3>
           <p>All 9 end-user docs written before code: pragma preservation, symbol/pattern anchors, cache keys, and CLI exit codes.</p>
-          <video controls preload="metadata" src="videos/02-docs.mp4"></video>
+          <video controls preload="metadata" aria-labelledby="video-02" src="videos/02-docs.mp4"></video>
           <div class="card-links">
             <a href="../docs/README.md">Docs Index</a>
             <a href="../docs/getting-started/quickstart.md">Quickstart</a>
@@ -241,9 +263,9 @@
         </div>
 
         <div class="card">
-          <h3>03 · Tests, Fuzzing &amp; Benchmarks</h3>
+          <h3 id="video-03">03 · Tests, Fuzzing &amp; Benchmarks</h3>
           <p>Unit, property (<code>Arbitrary.checkEffect</code>), feedback-guided fuzz (<code>@smthrs/fuzz</code>), E2E CLI, docs parity, and measured wall-time benchmarks.</p>
-          <video controls preload="metadata" src="videos/03-tests-and-benchmarks.mp4"></video>
+          <video controls preload="metadata" aria-labelledby="video-03" src="videos/03-tests-and-benchmarks.mp4"></video>
           <div class="card-links">
             <a href="../PACKAGE.ts">PACKAGE.ts</a>
             <a href="../test/fuzz.test.ts">fuzz.test.ts</a>
@@ -253,9 +275,9 @@
         </div>
 
         <div class="card">
-          <h3>04 · 3-Builder Synthesis &amp; Final Architecture</h3>
+          <h3 id="video-04">04 · 3-Builder Synthesis &amp; Final Architecture</h3>
           <p>Gemini vs. Claude Fable vs. Codex Astra head-to-head benchmarks, best-of-three synthesis, and final from-scratch Effect + Smithers Flow architecture.</p>
-          <video controls preload="metadata" src="videos/04-source-architecture.mp4"></video>
+          <video controls preload="metadata" aria-labelledby="video-04" src="videos/04-source-architecture.mp4"></video>
           <div class="card-links">
             <a href="../REVIEW_SYNTHESIS.md">REVIEW_SYNTHESIS.md</a>
             <a href="../src/Flows.ts">src/Flows.ts</a>
@@ -265,56 +287,57 @@
         </div>
       </div>
 
-      <h2>3-Builder Benchmark Comparison (nyc-01 · Node 26.5 · Effect 4.1.1 · Smithers rc.18)</h2>
+      <h2>Original benchmark comparison</h2>
+      <p>Node 26.5 · Effect 4.1.1 · Smithers rc.18</p>
       <div class="comparison" role="region" aria-label="Benchmark comparison" tabindex="0">
       <table>
         <thead>
           <tr>
-            <th>Metric</th>
-            <th>Gemini (Independent)</th>
-            <th>Claude Fable (<code>claude-fable-5-2</code>)</th>
-            <th>Codex Astra (<code>gpt-6-astra</code>)</th>
-            <th>Final From-Scratch (<code>src/</code>)</th>
+            <th scope="col">Metric</th>
+            <th scope="col">Gemini (Independent)</th>
+            <th scope="col">Claude Fable (<code>claude-fable-5-2</code>)</th>
+            <th scope="col">Codex Astra (<code>gpt-6-astra</code>)</th>
+            <th scope="col">Final From-Scratch (<code>src/</code>)</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td>Strict typecheck (<code>vibelang --noEmit</code>)</td>
+            <th scope="row">Strict typecheck (<code>vibelang --noEmit</code>)</th>
             <td class="num">PASS (0 errors)</td>
             <td class="num">PASS (0 errors)</td>
             <td class="num">PASS (0 errors)</td>
             <td class="num strong">PASS (0 errors)</td>
           </tr>
           <tr>
-            <td>Full test suite (unit, prop, fuzz, e2e, docs)</td>
+            <th scope="row">Full test suite (unit, prop, fuzz, e2e, docs)</th>
             <td class="num">43 / 43 (10/10)</td>
             <td class="num">43 / 43 (10/10)</td>
             <td class="num">43 / 43 (10/10)</td>
             <td class="num strong">43 / 43 (10/10)</td>
           </tr>
           <tr>
-            <td>Lexer (500 files, 1.35 MB, 20k comments)</td>
+            <th scope="row">Lexer (500 files, 1.35 MB, 20k comments)</th>
             <td class="num">100.3 ms (13.2 MB/s)</td>
             <td class="num">124.1 ms (10.6 MB/s)</td>
             <td class="num">299.5 ms (4.4 MB/s)</td>
             <td class="num strong">60.5 ms (21.8 MB/s)</td>
           </tr>
           <tr>
-            <td>Cache Cold &rarr; Warm (100 comments)</td>
+            <th scope="row">Cache Cold &rarr; Warm (100 comments)</th>
             <td class="num">261.9 &rarr; 8.5 ms (30.8&times;)</td>
             <td class="num">486.4 &rarr; 110.0 ms (4.4&times;)</td>
             <td class="num">1,542.1 &rarr; 217.6 ms (7.1&times;)</td>
             <td class="num strong">317.3 &rarr; 11.3 ms (28.1&times;)</td>
           </tr>
           <tr>
-            <td>VirtualFileTree (200 files, 1k comments)</td>
+            <th scope="row">VirtualFileTree (200 files, 1k comments)</th>
             <td class="num">34.4 ms</td>
             <td class="num">19.8 ms</td>
             <td class="num">136.8 ms</td>
             <td class="num strong">22.8 ms</td>
           </tr>
           <tr>
-            <td>Implementation footprint</td>
+            <th scope="row">Implementation footprint</th>
             <td class="num">13 files (~37 KB)</td>
             <td class="num">19 files (~187 KB)</td>
             <td class="num">15 files (~96 KB)</td>
@@ -362,12 +385,9 @@
         </div>
 
         <div class="card">
-          <h3>4. Synthesis &amp; Final From-Scratch Source</h3>
+          <h3>4. Design decisions and source code</h3>
           <ul class="file-list">
-            <li><a href="../REVIEW_SYNTHESIS.md">REVIEW_SYNTHESIS.md</a></li>
-            <li><a href="../implementations/gemini/NOTES.md">implementations/gemini/NOTES.md</a></li>
-            <li><a href="../implementations/fable/NOTES.md">implementations/fable/NOTES.md</a></li>
-            <li><a href="../implementations/astra/NOTES.md">implementations/astra/NOTES.md</a></li>
+            <li><a href="../REVIEW_SYNTHESIS.md">Benchmark results and design decisions</a></li>
             <li><a href="../src/index.ts">src/index.ts</a> · <a href="../src/Cli.ts">Cli.ts</a> · <a href="../src/Config.ts">Config.ts</a></li>
             <li><a href="../src/Lexer.ts">src/Lexer.ts</a> · <a href="../src/Anchor.ts">Anchor.ts</a> · <a href="../src/Sidecar.ts">Sidecar.ts</a></li>
             <li><a href="../src/VirtualFile.ts">src/VirtualFile.ts</a> · <a href="../src/Extract.ts">Extract.ts</a></li>
@@ -380,7 +400,7 @@
       </div>
 
       <footer>
-        Generated with the VibeLang <code>runthrough.py</code> pipeline (1280&times;720 animated slides + macOS TTS narration) and verified end-to-end on <code>nyc-01</code>.
+        The four narrated videos use the VibeLang <code>runthrough.py</code> pipeline. Each card links to the script and source files.
       </footer>
     </main>
   </body>
