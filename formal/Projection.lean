@@ -81,4 +81,17 @@ theorem unique_span (prior count other size : Nat) (same : span prior count = sp
   change prior + count = other + size at last
   omega
 
+/-- A nonempty block lies within another block exactly when its endpoints do. -/
+theorem containment_iff (prior count outer size : Nat) (nonempty : count > 0) :
+    (∀ line, covers prior count line → covers outer size line) ↔
+      outer ≤ prior ∧ prior + count ≤ outer + size := by
+  simp only [covers, span]
+  constructor
+  · intro h
+    have lower := h (prior + 1) ⟨by omega, by omega⟩
+    have upper := h (prior + count) ⟨by omega, by omega⟩
+    omega
+  · intro h line inside
+    omega
+
 end Projection
