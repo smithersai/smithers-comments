@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { Anchor, Lexer, Sidecar, VirtualFile } from "../src/index.ts"
+import { reanchorSidecar } from "../src/internal/Repair.ts"
 
 const HEADER = "---\nsource: src/a.ts\nversion: 1\n---\n"
 
@@ -350,6 +351,34 @@ describe("document contract: comment extraction", () => {
 })
 
 describe("document contract: reference attachment", () => {
+  it("moves a line comment only to a unique code match and stays put on a second repair", () => {
+    const target = "  total += price"
+    const entry = makeEntry({
+      anchor: { kind: "line", line: 1 },
+      line: 1,
+      placement: "inline",
+      codeHash: Anchor.computeCodeHash(target)
+    })
+    const original = makeDocument(entry)
+    for (const eol of ["\n", "\r\n"]) {
+      for (const count of [0, 1, 2, 3]) {
+        const source = ["let total = 0", "if (ready) {", ...Array<string>(count).fill(target), "}"].join(eol)
+        const repair = (doc: Sidecar.SidecarDocument) => reanchorSidecar("src/a.ts", doc, source, "c-style")
+        const result = repair(original)
+        if (count !== 1) {
+          expect(result).toEqual({ doc: original, edits: [] })
+          continue
+        }
+        const moved = makeDocument({ ...entry, anchor: { kind: "line", line: 3 }, line: 3 })
+        expect(result.doc).toEqual(moved)
+        expect(result.edits).toEqual([
+          { file: "src/a.ts", commentId: "note", kind: "re-anchor", line: 3, before: "line 1", after: "line 3" }
+        ])
+        expect(repair(result.doc)).toEqual({ doc: moved, edits: [] })
+      }
+    }
+  })
+
   it("attaches a comment above a decorator to the decorated class", () => {
     const source = "// Stores sessions\n@Injectable()\nexport class Store {}\n"
     expect(inferFor(source, "src/a.ts", "Stores sessions")).toEqual({
