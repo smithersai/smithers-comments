@@ -23,6 +23,42 @@ describe("Lexer", () => {
   })
 
   describe("c-style lexing", () => {
+    it("normalizes multiline doc bodies while preserving the raw CRLF span", () => {
+      const raw = "/**\r\n * First line.\r\n * Second line.\r\n */"
+      const source = `${raw}\r\nexport const value = 1\r\n`
+      const result = Lexer.lexComments(source, "src/docs.ts")
+
+      expect(result.comments).toHaveLength(1)
+      expect(result.comments[0]).toMatchObject({
+        style: "doc",
+        raw,
+        body: "First line.\nSecond line.",
+        startLine: 1,
+        endLine: 4,
+        startOffset: 0,
+        endOffset: raw.length,
+        anchorLine: 5
+      })
+    })
+
+    it("keeps the last characters of a doc comment without a closing delimiter", () => {
+      const raw = "/** note"
+      const prefix = "const value = 1\n"
+      const result = Lexer.lexComments(prefix + raw, "src/docs.ts")
+
+      expect(result.comments).toHaveLength(1)
+      expect(result.comments[0]).toMatchObject({
+        style: "doc",
+        raw,
+        body: "note",
+        startLine: 2,
+        endLine: 2,
+        startOffset: prefix.length,
+        endOffset: prefix.length + raw.length,
+        anchorLine: 2
+      })
+    })
+
     it("extracts line, block, and doc comments with accurate positions", () => {
       const source = [
         "/** Verifies a signed token. */",
