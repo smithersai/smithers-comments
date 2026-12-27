@@ -14,7 +14,8 @@ Every `smithers-comments check` run executes two stages per file:
 1. **Stage 1 — Deterministic structural checks (no model calls)**
    - Syntax and lexer verification
    - Empty or placeholder comment checks (`// TODO` with no body when `disallowEmptyTodo: true`)
-   - Broken `@ref` symbol references (`@ref SymbolName` where `SymbolName` is not declared in the file or referenced path does not exist)
+   - Broken `@ref` symbol or file references. `@ref load` and `@ref load()` both refer to the declared symbol `load`.
+   - Missing or stale `@param` names. Nested record types such as `@param {{id: string}} user` are supported. Offline renames preserve the type and change only the parameter name.
    - External mode checks: `stray-inline-comment`, `orphan-sidecar` (sidecar whose `source` file does not exist), `dangling-anchor`, `ambiguous-anchor`, `stale-code-hash`, `malformed-sidecar`
 2. **Stage 2 — Cached agentic semantic validation (Smithers Flow)**
    - Runs only for comments that pass Stage 1 (or when semantic validation is enabled)

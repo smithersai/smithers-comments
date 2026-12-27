@@ -651,4 +651,19 @@ theorem scanBalancedSpans_finds_two_objects :
   rw [scanBalancedFrom_eq_accept (i := 7) (endPos := 10) _ _ (by decide) (by decide) rfl]
   rw [scanBalancedFrom_eq_end (i := 10) _ _ (by decide)]
 
+/-! ## 3. Parameter repair on UTF-16 code units
+
+Given the root position and width found by the parser, slicing at those
+offsets preserves the type and trailing text even if either contains the old
+name. Parser boundaries are exercised separately in test/doc-tags.test.ts. -/
+
+def renameRoot (line : List UInt16) (start width : Nat) (newName : List UInt16) : List UInt16 :=
+  line.take start ++ newName ++ line.drop (start + width)
+
+theorem renameRoot_preserves_surroundings (pre name post replacement : List UInt16) :
+    renameRoot (pre ++ name ++ post) pre.length name.length replacement =
+      pre ++ replacement ++ post := by
+  unfold renameRoot
+  rw [← List.length_append, List.drop_left, List.append_assoc pre name, List.take_left]
+
 end CommentsFormal

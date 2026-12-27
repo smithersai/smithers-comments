@@ -23,7 +23,7 @@ only. Hashes detect source drift without proving equivalence to TypeScript.
 [TEST] src/Validator.ts daf4f73dda6ad638010554bb7bf9963f66c6798e12eb25f1338316f580d3989c test/properties.test.ts Keep structural findings local to the matching comment and symbol.
 [FV] src/VirtualFile.ts 0ba5f9d5ffbef72b968c334786b04fead340ea67eb3f8b2a371e18aeb6efa16b formal/Projection.lean Inclusive ranges count emitted lines. Materialization additionally relies on confined paths.
 [ARG] src/index.ts 187b1494e609ea60e6aac449354a71e4b441c447baa4139682c536e7ed37c1f1 src/index.ts Static re-exports delegate runtime effects to the audited modules.
-[TEST] src/internal/DocTags.ts cf8185e1b0f23763730f6c3e973d6b23a5ac0a7d56cb4680abe719f85ec7531b test/security-and-cli.test.ts Split path and symbol before repository probes.
+[TEST] src/internal/DocTags.ts 197d156b51641d01f40b2803084922c0765c7b76d4086c630579649284e84214 test/doc-tags.test.ts Rename only the parsed root. Split path and symbol before repository probes.
 [FV] src/internal/FsSafe.ts ee2c640e76624429aac40293327ea17f3dcae0d79971cdec61df2f9024aa70d0 formal/CommentsFormal.lean Lexical traversal exclusion precedes lstat checks and sibling temporary writes.
 [TEST] src/internal/JsRegex.ts bb1bdc77dcfad08572d3c8c119161b6cf866c51f73e883872ea01e78ff878867 test/e2e.test.ts Skip literal delimiters without consuming the next parameter or scanning past a newline.
 [TEST] src/internal/Repair.ts 6e09ecf60b21d78c5334d060148f4779910d674a2fb7d26c2129bfcf3deebeca test/e2e.test.ts Apply edits against original offsets to avoid shifting later spans.
