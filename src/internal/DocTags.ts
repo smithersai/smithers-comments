@@ -35,9 +35,29 @@ export interface ParamTag {
   readonly name: string
   readonly isProperty: boolean
   readonly lineIndex: number
+  readonly nameOffset: number
 }
 
-const PARAM_LINE_RE = /^\s*@param\b\s*(?:\{[^}]*\}\s*)?(\[?\s*(?:\.\.\.)?[A-Za-z_$][\w$]*(?:\.[\w$.]*)?)?/
+const PARAM_START = /^\s*@param\b\s*/
+const PARAM_NAME = /^(\s*(?:\[\s*)?(?:\.\.\.)?)([A-Za-z_$][\w$]*)(\.)?/
+
+// A type can contain nested records and braces in literal types. Do not guess a
+// parameter position when the annotation is incomplete.
+const afterType = (line: string, start: number): number | undefined => {
+  if (line[start] !== "{") return start
+  let depth = 1
+  let quote = ""
+  for (let i = start + 1; i < line.length; i++) {
+    const ch = line[i]!
+    if (quote !== "") {
+      if (ch === "\\") i++
+      else if (ch === quote) quote = ""
+    } else if (ch === "'" || ch === "\"" || ch === "`") quote = ch
+    else if (ch === "{") depth++
+    else if (ch === "}" && --depth === 0) return i + 1
+  }
+  return undefined
+}
 
 /**
  * Extracts `@param` tags and line indices of malformed `@param` tags lacking a name.
@@ -52,18 +72,20 @@ export const parseParamTags = (
   const malformed: Array<number> = []
   const lines = body.split("\n")
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-    const match = PARAM_LINE_RE.exec(lines[lineIndex]!)
-    if (match === null) continue
-    const written = match[1]?.replace(/^\[?\s*(?:\.\.\.)?/, "")
-    if (written === undefined || written === "") {
+    const line = lines[lineIndex]!
+    const prefix = PARAM_START.exec(line)
+    if (prefix === null) continue
+    const start = afterType(line, prefix[0].length)
+    const match = start === undefined ? null : PARAM_NAME.exec(line.slice(start))
+    if (start === undefined || match === null) {
       malformed.push(lineIndex)
       continue
     }
-    const dot = written.indexOf(".")
     tags.push({
-      name: dot === -1 ? written : written.slice(0, dot),
-      isProperty: dot !== -1,
-      lineIndex
+      name: match[2]!,
+      isProperty: match[3] !== undefined,
+      lineIndex,
+      nameOffset: start + match[1]!.length
     })
   }
   return { tags, malformed }
@@ -131,8 +153,8 @@ export const repairParamTags = (body: string, params: ReadonlyArray<string>): st
       droppingContinuation = true
       continue
     }
-    const offset = line.indexOf(tag.name, line.indexOf("@param") + 6)
-    out.push(offset === -1 ? line : line.slice(0, offset) + replacement + line.slice(offset + tag.name.length))
+    const offset = tag.nameOffset
+    out.push(line.slice(0, offset) + replacement + line.slice(offset + tag.name.length))
   }
 
   return out.join("\n").trim()
@@ -147,7 +169,9 @@ export const repairParamTags = (body: string, params: ReadonlyArray<string>): st
 export const findRefs = (body: string): Array<string> => {
   const refs: Array<string> = []
   for (const match of withoutInlineCode(body).matchAll(/@ref\s+([^\s]+)/g)) {
-    const target = (match[1] ?? "").replace(/[.,;:)\]}'"]+$/, "")
+    const token = match[1] ?? ""
+    const call = /^([A-Za-z_$][\w$]*)\(\)[.,;:)\]}'"]*$/.exec(token)
+    const target = call?.[1] ?? token.replace(/[.,;:)\]}'"]+$/, "")
     if (target.length > 0) refs.push(target)
   }
   return refs
