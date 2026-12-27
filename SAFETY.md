@@ -10,17 +10,17 @@ only. Hashes detect source drift without proving equivalence to TypeScript.
 
 ```text
 [TEST] bin/smithers-comments.mjs 5d6a097c50e2957fbce2ceadafe04cc7f7ad9636b0766daec51a14cbb7652481 test/e2e.test.ts Selects local or packaged CLI and sanitizes fatal stderr.
-[FUZZ] src/Agent.ts 6878ba5feb8d3eba05fe9c887f22cfb08c1fa8b9ae4b7aed38244f7b5ff3d0be test/fuzz.test.ts Treat configured shell commands as trusted. Parse replies as untrusted balanced JSON.
-[TEST] src/Anchor.ts 386c5887b190ca149a4bbe9b7196b6e429fff2deb59b4d572b3e929894e9844e test/anchor.test.ts Resolve duplicate patterns deterministically and cap nested signature scans at 8,192 characters.
+[FUZZ] src/Agent.ts df2fd1d0abe26f54ac90b2eb9d21c913aba4fb60b414dbe0237ca7f4a15cbdc6 test/fuzz.test.ts Treat configured shell commands as trusted. Parse replies as untrusted balanced JSON.
+[TEST] src/Anchor.ts 9b22e5643748d7ecb6f1ad1ba6e57eecdcb2e95b1d1ee0a50c0858c4fdbd7703 test/anchor.test.ts Resolve duplicate patterns deterministically and cap nested signature scans at 8,192 characters.
 [TEST] src/Cache.ts 6bce531db42c3fce75df01474afeeddac333920846112dcfcde0c92776819126 test/workflow-cache.test.ts Validate persisted verdicts and use a null prototype before atomic replacement.
-[TEST] src/Cli.ts 1781e53387e2d3e130fe8b093d26a7d5950e0b9dd66df7ec07184508cee5f601 test/security-and-cli.test.ts Keep user paths and command options separate from diagnostic output.
+[TEST] src/Cli.ts ded79087910e74c7ac3d9ec049a161b57f1be85640a02f528253085ad1afc018 test/security-and-cli.test.ts Keep user paths and command options separate from diagnostic output.
 [TEST] src/Config.ts f6ade098d4d6e5842f32b9529cbe365c5b3fe2e9853e3aee1cf7beefb9086786 test/config.test.ts Reject invalid repository settings before enabling write modes.
 [TEST] src/Extract.ts 7ded77899834f695d3d6801b84feb0de1dbdd72b00629609957efdaf62bda727 test/e2e.test.ts Preserve pragmas when removing spans and exporting sidecars.
 [TEST] src/Flows.ts 447cc72c527507ffad37bff94bafc33c2579d04207e90034d092330ec6e578a5 test/workflow-cache.test.ts Reuse verdicts only for matching inputs. Flush after validation.
 [FUZZ] src/Lexer.ts 5f018c312bccd2aea8a32f59eed9a4d531d7f0528d50650c5f06d390b9e79fa4 test/fuzz.test.ts Bound cursor progress on malformed delimiters. NUL signals binary input.
 [FUZZ] src/Sidecar.ts 2b913b4728932b00c7f6dda6ec491d47a7e12e981e3d47b24d57942249f15b58 test/fuzz.test.ts Parse untrusted sections without evaluating their contents.
 [ARG] src/Targets.ts 286af1fb46101852f982fb523fa3733031a2f106ae905aed789959d1138b09f5 src/Flows.ts Target options are trusted build declarations delegating execution to flows.
-[TEST] src/Validator.ts daf4f73dda6ad638010554bb7bf9963f66c6798e12eb25f1338316f580d3989c test/properties.test.ts Keep structural findings local to the matching comment and symbol.
+[TEST] src/Validator.ts 3b08738fa5eef45f943bc877cded090826f56016374d238b43a08015899c5712 test/properties.test.ts Keep structural findings local to the matching comment and symbol.
 [FV] src/VirtualFile.ts d485f728c5ba64d63cf4fc4bbd14a20d6cd6d7c89a790d2fdb1d4b0ccda9b36e formal/Projection.lean Inclusive ranges count emitted lines. Materialization additionally relies on confined paths.
 [ARG] src/index.ts 187b1494e609ea60e6aac449354a71e4b441c447baa4139682c536e7ed37c1f1 src/index.ts Static re-exports delegate runtime effects to the audited modules.
 [TEST] src/internal/CommentOrder.ts 5c7bcbf7c3824ef2a1b66e14d177ac0969eb26e56684cba27be71deebfab8ca8 test/comment-order.test.ts Pure total order over untrusted ids. Compares digit runs as text without number parsing.
