@@ -149,6 +149,7 @@ Validation rules:
 - `--file`, `--out`, and `--in-place` are mutually exclusive; combining more than one exits with code `2`.
 - `--remove-sidecars` without `--in-place` exits with code `2`.
 - `--check` without `--out` exits with code `2`.
+- Both `render` and `init` reject `--dry-run` with exit code `2` before writing files. To preview a render, use `--file` or omit the output flags.
 - If none of `--file`, `--out`, or `--in-place` is given, `render` projects the virtual tree in memory and prints the summary (or JSON with `--json`).
 
 ### `status`

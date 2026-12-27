@@ -195,7 +195,7 @@ export const validateStructuralInline = (
   for (const c of lexed.comments) {
     if (c.isPragma) continue
     const placement = c.isInline ? "inline" : "before"
-    const codeRegion = Anchor.extractCodeRegionFromLines(index.lines, c.anchorLine, placement)
+    const codeRegion = Anchor.extractCodeRegionFromLines(index.lines, c.anchorLine, placement, index.language)
     comments.push({
       id: c.id,
       style: c.style,

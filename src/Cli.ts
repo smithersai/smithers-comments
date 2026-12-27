@@ -242,6 +242,10 @@ export const runCli = (argv: ReadonlyArray<string>, options?: CliIoOptions): Eff
       stderr(`smithers-comments: unknown command '${command}'\n`)
       return 2
     }
+    if (flags.get("--dry-run") === true && (command === "init" || command === "render")) {
+      stderr(`smithers-comments: --dry-run is not supported by '${command}'\n`)
+      return 2
+    }
 
     const cwd = (flags.get("--cwd") as string | undefined) ?? options?.cwd ?? process.cwd()
     const configFlag = flags.get("--config") as string | undefined
