@@ -144,8 +144,7 @@ const checkCommentBody = (
       )
     }
     if (tags.length > 0) {
-      const anchored = index.symbols.find((s) => s.callable && s.line === anchorLine) ??
-        index.symbols.find((s) => s.callable && s.line >= anchorLine && s.line <= anchorLine + 2)
+      const anchored = DocTags.paramSymbolAt(index, anchorLine)
       if (anchored !== undefined && anchored.paramsComplete && anchored.params.length > 0) {
         const stale = DocTags.staleParams(tags, anchored.params)
         for (const name of stale) {
@@ -189,7 +188,7 @@ export const validateStructuralInline = (
     preservePragmas: config.preservePragmas,
     extraPragmaPatterns: config.extraPragmaPatterns
   })
-  const index = Anchor.indexSource(source, lexed.language)
+  const index = Anchor.indexSource(source, lexed.language, file)
   const diagnostics: Array<Diagnostic> = []
   const comments: Array<BoundComment> = []
 
@@ -251,7 +250,7 @@ export const validateStructuralExternal = (
     preservePragmas: config.preservePragmas,
     extraPragmaPatterns: config.extraPragmaPatterns
   })
-  const index = Anchor.indexSource(source, lexed.language)
+  const index = Anchor.indexSource(source, lexed.language, file)
   const diagnostics: Array<Diagnostic> = []
   const comments: Array<BoundComment> = []
   const resolvedEntries: Array<{ readonly entry: SidecarEntry; readonly resolved: Anchor.ResolvedAnchor }> = []

@@ -4,35 +4,48 @@ import * as Layer from "effect/Layer"
 import * as Fs from "node:fs/promises"
 import * as Os from "node:os"
 import * as Path from "node:path"
-import { Agent, Cache, Config, Flows, type Validator } from "../src/index.ts"
+import { Agent, Cache, Config, Flows, Validator } from "../src/index.ts"
 
 describe("Smithers Flows & Incremental Caching", () => {
-  it.effect("reports a rejection without diagnostics identically on cold and warm runs", () =>
-    Effect.gen(function*() {
-      const cwd = yield* Effect.promise(() => Fs.mkdtemp(Path.join(Os.tmpdir(), "sc-reject-")))
-      try {
-        yield* Effect.promise(() => Fs.mkdir(Path.join(cwd, "src")))
-        yield* Effect.promise(() =>
-          Fs.writeFile(Path.join(cwd, "src/a.ts"), "// Explains the constant.\nexport const a = 1\n", "utf8")
-        )
-        const rejecting = Layer.succeed(Agent.AgentValidator, {
-          validate: () => Effect.succeed({ ok: false, diagnostics: [] }),
-          fix: () => Effect.succeed({ ok: false, diagnostics: [] })
-        })
-        const config: Config.CommentsConfig = { ...Config.defaultConfig, mode: "inline", agent: "smithers" }
-        const run = Flows.runCheckRepository({ cwd, config }).pipe(
-          Effect.provide(Layer.merge(rejecting, Cache.fileCacheLayer(Path.join(cwd, "cache.json"))))
-        )
+  for (const severity of [undefined, "warning", "error"] as const) {
+    it.effect(`reports a rejection with ${severity ?? "no"} diagnostics identically on cold and warm runs`, () =>
+      Effect.gen(function*() {
+        const cwd = yield* Effect.promise(() => Fs.mkdtemp(Path.join(Os.tmpdir(), "sc-reject-")))
+        try {
+          yield* Effect.promise(() => Fs.mkdir(Path.join(cwd, "src")))
+          yield* Effect.promise(() =>
+            Fs.writeFile(Path.join(cwd, "src/a.ts"), "// Explains the constant.\nexport const a = 1\n", "utf8")
+          )
+          const supplied = severity === undefined ? [] : [
+            Validator.diagnostic("old.ts", 99, "agent-message", "Review this comment.", "old-id", severity, 8)
+          ]
+          const rejecting = Layer.succeed(Agent.AgentValidator, {
+            validate: () => Effect.succeed({ ok: false, diagnostics: supplied }),
+            fix: () => Effect.succeed({ ok: false, diagnostics: [] })
+          })
+          const config: Config.CommentsConfig = { ...Config.defaultConfig, mode: "inline", agent: "smithers" }
+          const run = Flows.runCheckRepository({ cwd, config }).pipe(
+            Effect.provide(Layer.merge(rejecting, Cache.fileCacheLayer(Path.join(cwd, "cache.json"))))
+          )
 
-        const cold = yield* run
-        const warm = yield* run
-        expect(cold).toMatchObject({ ok: false, cacheHits: 0, cacheMisses: 1 })
-        expect(warm).toMatchObject({ ok: false, cacheHits: 1, cacheMisses: 0 })
-        expect(warm.diagnostics).toEqual(cold.diagnostics)
-      } finally {
-        yield* Effect.promise(() => Fs.rm(cwd, { recursive: true, force: true }))
-      }
-    }))
+          const cold = yield* run
+          const warm = yield* run
+          expect(cold).toMatchObject({ ok: false, cacheHits: 0, cacheMisses: 1 })
+          expect(warm).toMatchObject({ ok: false, cacheHits: 1, cacheMisses: 0 })
+          expect(warm.diagnostics).toEqual(cold.diagnostics)
+          expect(warm.agentCalls).toBe(0)
+          expect(warm.diagnostics.map((d) => d.severity)).toEqual(
+            severity === "warning" ? ["warning", "error"] : ["error"]
+          )
+          for (const diagnostic of warm.diagnostics) {
+            expect(diagnostic).toMatchObject({ file: "src/a.ts", line: 1, column: 1 })
+            expect(diagnostic.commentId).not.toBe("old-id")
+          }
+        } finally {
+          yield* Effect.promise(() => Fs.rm(cwd, { recursive: true, force: true }))
+        }
+      }))
+  }
 
   it.effect("caches agent verdicts per (codeRegion, commentBody, rubric) and re-evaluates only modified comments", () =>
     Effect.gen(function*() {
@@ -239,6 +252,69 @@ it.effect("persists prototype-named verdicts as own JSON properties", () =>
         Effect.provide(Cache.fileCacheLayer(path))
       )
       expect(loaded).toEqual(verdict)
+    } finally {
+      yield* Effect.promise(() => Fs.rm(dir, { recursive: true, force: true }))
+    }
+  }))
+
+it.effect("never repairs a neighboring signature or a partial return from a five-line excerpt", () =>
+  Effect.gen(function*() {
+    const dir = yield* Effect.promise(() => Fs.mkdtemp(Path.join(Os.tmpdir(), "sc-boundaries-")))
+    try {
+      const cases = [
+        [
+          "/** Returns true when every item is valid. */",
+          "export function allValid(items: boolean[]) {",
+          "  for (const item of items) {",
+          "    if (!item) {",
+          "      return false",
+          "    }",
+          "  }",
+          "  return true",
+          "}"
+        ],
+        [
+          "export interface Hooks {",
+          "  /** @param error The failure */",
+          "  onError: (error: Error) => void",
+          "  retry(count: number): void",
+          "}",
+          "export function run() {}"
+        ],
+        [
+          "/** @param size Buffer size */",
+          "export const alloc = (size = 1 << 10) => size",
+          "export const id = (value: number) => value"
+        ],
+        [
+          "/** Returns 1.5 units. */",
+          "export function price() { return 1.5 }"
+        ],
+        [
+          "/** Returns true for the selected option. */",
+          "function selected() { return false || active }"
+        ]
+      ]
+      const src = Path.join(dir, "src")
+      yield* Effect.promise(() => Fs.mkdir(src))
+      for (const [i, lines] of cases.entries()) {
+        yield* Effect.promise(() => Fs.writeFile(Path.join(src, "case" + i + ".ts"), lines.join("\n")))
+      }
+      const wrong = Path.join(src, "wrong.ts")
+      yield* Effect.promise(() =>
+        Fs.writeFile(wrong, "/** Returns true. */\nexport function disabled() { return false }\n")
+      )
+      const config = Config.defaultConfig
+      const layer = Layer.merge(Agent.heuristicLayer, Cache.memoryCacheLayer())
+      const result = yield* Flows.runFixRepository({ cwd: dir, config, dryRun: false }).pipe(Effect.provide(layer))
+      expect(result.editsApplied).toBe(1)
+      expect(yield* Effect.promise(() => Fs.readFile(wrong, "utf8"))).toContain("Returns false.")
+      for (const [i, lines] of cases.entries()) {
+        const text = yield* Effect.promise(() => Fs.readFile(Path.join(src, "case" + i + ".ts"), "utf8"))
+        expect(text).toBe(lines.join("\n"))
+      }
+      const after = yield* Flows.runCheckRepository({ cwd: dir, config }).pipe(Effect.provide(layer))
+      expect(after.ok).toBe(true)
     } finally {
       yield* Effect.promise(() => Fs.rm(dir, { recursive: true, force: true }))
     }

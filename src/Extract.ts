@@ -43,15 +43,6 @@ export interface ExtractReport {
   readonly sidecarsWritten: number
 }
 
-/** Zero-pads the collision suffix because rendering breaks ties by comparing ids as text. */
-const uniqueId = (base: string, used: Set<string>): string => {
-  let candidate = base
-  let suffix = 2
-  while (used.has(candidate)) candidate = `${base}-${String(suffix++).padStart(4, "0")}`
-  used.add(candidate)
-  return candidate
-}
-
 const makeStableId = (anchor: Anchor.AnchorSpec, index: number, used: Set<string>): string => {
   const base = anchor.kind === "symbol"
     ? `${anchor.symbol}-comment`
@@ -59,7 +50,13 @@ const makeStableId = (anchor: Anchor.AnchorSpec, index: number, used: Set<string
     ? "file-overview"
     : `c-${String(index + 1).padStart(4, "0")}`
   const sanitized = base.replace(/[^A-Za-z0-9._-]/g, "-").replace(/^[^A-Za-z0-9]+/, "c-")
-  return uniqueId(sanitized, used)
+  let candidate = sanitized || `c-${index + 1}`
+  let suffix = 2
+  while (used.has(candidate)) {
+    candidate = `${sanitized}-${suffix++}`
+  }
+  used.add(candidate)
+  return candidate
 }
 
 /**
@@ -101,7 +98,7 @@ export const extractFile = (source: string, relPath: string, config: CommentsCon
     }
   }
 
-  const cleanIndex = Anchor.indexSource(stripped.code, language)
+  const cleanIndex = Anchor.indexSource(stripped.code, language, relPath)
   const usedIds = new Set<string>()
 
   const entries: Array<Sidecar.SidecarEntry> = stripped.extracted.map((c, idx) => {
@@ -149,7 +146,13 @@ export const writeExtractedFile = (
     if (result.sidecar === undefined) return false
 
     const usedIds = new Set(existingSidecar?.entries.map((e) => e.id))
-    const mergedNew = result.sidecar.entries.map((entry) => ({ ...entry, id: uniqueId(entry.id, usedIds) }))
+    const mergedNew = result.sidecar.entries.map((entry) => {
+      let id = entry.id
+      let suffix = 2
+      while (usedIds.has(id)) id = `${entry.id}-${suffix++}`
+      usedIds.add(id)
+      return { ...entry, id }
+    })
     const finalDoc: Sidecar.SidecarDocument = {
       source: result.sourcePath,
       version: 1,

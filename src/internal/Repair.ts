@@ -103,7 +103,7 @@ export const reanchorSidecar = (
   source: string,
   language: Lexer.LanguageFamily
 ): { readonly doc: Sidecar.SidecarDocument; readonly edits: ReadonlyArray<RepairEdit> } => {
-  const index = Anchor.indexSource(source, language)
+  const index = Anchor.indexSource(source, language, doc.source)
   const edits: Array<RepairEdit> = []
 
   const entries = doc.entries.map((entry) => {
@@ -177,7 +177,7 @@ export const repairSidecar = (
   repairs: ReadonlyMap<string, string>,
   validatedIds: ReadonlySet<string>
 ): { readonly doc: Sidecar.SidecarDocument | undefined; readonly edits: ReadonlyArray<RepairEdit> } => {
-  const index = Anchor.indexSource(source, language)
+  const index = Anchor.indexSource(source, language, doc.source)
   const edits: Array<RepairEdit> = []
   const resolvedLines = new Map<string, number>()
   const kept: Array<Sidecar.SidecarEntry> = []
