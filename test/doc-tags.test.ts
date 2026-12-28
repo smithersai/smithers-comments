@@ -35,6 +35,8 @@ describe("documentation tag boundaries", () => {
 
   it("keeps inline examples inert", () => {
     expect(findRefs("`@ref example()` and @ref actual().")).toEqual(["actual"])
+    expect(findRefs("``@ref example() and `literal` here`` then @ref actual().")).toEqual(["actual"])
+    expect(findRefs("`` @ref unclosed() and `@ref example()`")).toEqual(["unclosed"])
   })
 
   it("still diagnoses unknown symbols", () => {

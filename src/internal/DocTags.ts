@@ -25,7 +25,34 @@ export const paramSymbolAt = (index: SourceIndex, anchorLine: number): SymbolInf
  * @since 1.0.0
  * @private
  */
-export const withoutInlineCode = (body: string): string => body.replace(/`[^`\n]*`/g, (span) => " ".repeat(span.length))
+export const withoutInlineCode = (body: string): string => {
+  if (!body.includes("``")) return body.replace(/`[^`\n]*`/g, (span) => " ".repeat(span.length))
+  return body.replace(/[^\n]+/g, (line) => {
+    // A code span closes only on a run of the same width. Index the next
+    // equal run once so unmatched delimiters never rescan the suffix.
+    const runs = Array.from(line.matchAll(/`+/g))
+    const next = new Map<number, number>()
+    const closing: Array<number | undefined> = []
+    for (let i = runs.length - 1; i >= 0; i--) {
+      const width = runs[i]![0].length
+      closing[i] = next.get(width)
+      next.set(width, i)
+    }
+    const parts: Array<string> = []
+    let cursor = 0
+    for (let i = 0; i < runs.length; i++) {
+      const end = closing[i]
+      if (end === undefined) continue
+      const start = runs[i]!.index
+      parts.push(line.slice(cursor, start))
+      cursor = runs[end]!.index + runs[end]![0].length
+      parts.push(" ".repeat(cursor - start))
+      i = end
+    }
+    parts.push(line.slice(cursor))
+    return parts.join("")
+  })
+}
 
 /**
  * @since 1.0.0
