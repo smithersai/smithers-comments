@@ -5,6 +5,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import { isUtf8 } from "node:buffer"
 import * as Fs from "node:fs/promises"
 import * as Path from "node:path"
 import * as Cache from "../Cache.ts"
@@ -51,6 +52,33 @@ export interface StatusReport {
 const matchesAnyGlob = (relPath: string, globs: ReadonlyArray<string>): boolean =>
   globs.some((pattern) => Path.matchesGlob(relPath, pattern))
 
+// Repo-relative form of a user-supplied path; "" is the repository root.
+const toSelector = (root: string, rawInput: string): string => posix(Path.relative(root, Path.resolve(root, rawInput)))
+
+const matchesSelector = (relPath: string, selectors: ReadonlyArray<string>): boolean =>
+  selectors.some((s) => s === "" || relPath === s || relPath.startsWith(`${s}/`))
+
+// Decoding replaces invalid bytes with U+FFFD, so writing that text back would corrupt the file.
+const requireUtf8 = (
+  cwd: string,
+  sources: ReadonlyMap<string, string>,
+  relPaths: ReadonlyArray<string>
+): Effect.Effect<void, Error> =>
+  io("check source encoding", cwd, async () => {
+    for (const relPath of relPaths) {
+      if (!sources.get(relPath)?.includes("\uFFFD")) continue
+      if (!isUtf8(await Fs.readFile(await confinedPath(cwd, relPath)))) return relPath
+    }
+    return undefined
+  }).pipe(
+    Effect.mapError((e) => new Error(e.message)),
+    Effect.flatMap((relPath) =>
+      relPath === undefined
+        ? Effect.void
+        : Effect.fail(new Error(`Refusing to rewrite ${relPath}: the file is not valid UTF-8.`))
+    )
+  )
+
 /**
  * @since 1.0.0
  * @private
@@ -64,7 +92,7 @@ export const discoverSources = (
     const root = Path.resolve(cwd)
     const selectors: Array<string> = []
     for (const rawInput of explicitPaths ?? []) {
-      const rel = posix(Path.relative(root, Path.resolve(root, rawInput)))
+      const rel = toSelector(root, rawInput)
       if (rel === "") {
         selectors.push("")
         continue
@@ -92,7 +120,7 @@ export const discoverSources = (
         if (!entry.isFile() || Lexer.detectLanguage(rel) === undefined) continue
         if (
           selectors.length > 0
-            ? !selectors.some((s) => s === "" || rel === s || rel.startsWith(`${s}/`))
+            ? !matchesSelector(rel, selectors)
             : !matchesAnyGlob(rel, config.include)
         ) {
           continue
@@ -150,12 +178,12 @@ export const loadSidecars = (
 
     const sidecars = new Map<string, Sidecar.SidecarDocument>()
     const diagnostics: Array<Validator.Diagnostic> = []
+    const selectors = (explicitPaths ?? []).map((path) => toSelector(Path.resolve(cwd), path))
 
     for (const scRel of sidecarRelPaths) {
       const expectedSource = Sidecar.sourcePathFromSidecar(config.commentsDir, scRel)
-      if (explicitPaths && explicitPaths.length > 0 && expectedSource !== undefined && !sources.has(expectedSource)) {
-        continue
-      }
+      const undiscovered = selectors.length > 0 && expectedSource !== undefined && !sources.has(expectedSource)
+      if (undiscovered && !matchesSelector(expectedSource, selectors)) continue
       const raw = yield* io("read sidecar", scRel, () => Fs.readFile(Path.join(cwd, scRel), "utf8"))
       const parsed = yield* Effect.result(Sidecar.parseSidecar(raw, scRel))
       if (parsed._tag === "Failure") {
@@ -190,6 +218,8 @@ export const loadSidecars = (
         )
         continue
       }
+      // The source exists but discovery left it out, so it is not part of an explicitly scoped run.
+      if (undiscovered) continue
       sidecars.set(doc.source, doc)
     }
 
@@ -257,8 +287,16 @@ export const runExtractRepository = (options: {
     let pragmasPreserved = 0
     let sidecarsWritten = 0
 
-    for (const [relPath, source] of sources) {
-      const extracted = Extract.extractFile(source, relPath, config)
+    const extractedFiles = [...sources].map(([relPath, source]) =>
+      [relPath, Extract.extractFile(source, relPath, config)] as const
+    )
+    yield* requireUtf8(
+      cwd,
+      sources,
+      extractedFiles.filter(([, extracted]) => extracted.commentsExtracted > 0).map(([relPath]) => relPath)
+    )
+
+    for (const [relPath, extracted] of extractedFiles) {
       commentsExtracted += extracted.commentsExtracted
       pragmasPreserved += extracted.pragmasPreserved
       const wrote = yield* Extract.writeExtractedFile(cwd, extracted, existing.sidecars.get(relPath), dryRun).pipe(
@@ -295,7 +333,8 @@ export const runRenderRepository = (options: {
     const { cwd, config, paths, file, outDir, inPlace = false, removeSidecars = false, check = false } = options
     const targetPaths = file !== undefined ? [file] : paths
     const sources = yield* discoverSources(cwd, config, targetPaths).pipe(Effect.mapError((e) => new Error(e.message)))
-    if (file !== undefined && sources.size === 0) {
+    const fileRel = file === undefined ? undefined : toSelector(Path.resolve(cwd), file)
+    if (fileRel !== undefined && !sources.has(fileRel)) {
       return yield* Effect.fail(new Error(`Source file not found or unsupported: ${file}`))
     }
 
@@ -313,9 +352,8 @@ export const runRenderRepository = (options: {
     let commentsInjected = 0
     for (const vf of tree.files.values()) commentsInjected += vf.injectedCount
 
-    if (file !== undefined) {
-      const norm = posix(file)
-      const vf = tree.files.get(norm) ?? [...tree.files.values()][0]
+    if (fileRel !== undefined) {
+      const vf = tree.files.get(fileRel)
       return {
         report: {
           filesRendered: tree.files.size,
@@ -345,6 +383,11 @@ export const runRenderRepository = (options: {
     }
 
     if (inPlace) {
+      yield* requireUtf8(
+        cwd,
+        sources,
+        [...tree.files].filter(([, vf]) => vf.injectedCount > 0).map(([relPath]) => relPath)
+      )
       for (const [relPath, vf] of tree.files) {
         if (vf.injectedCount === 0) continue
         yield* io("render in-place", relPath, async () => atomicWrite(await confinedPath(cwd, relPath), vf.content))
@@ -354,7 +397,7 @@ export const runRenderRepository = (options: {
       }
       if (removeSidecars) {
         for (const relPath of external.sidecars.keys()) {
-          // Sidecars outside the rendered set still hold the only copy of their comments
+          // A sidecar outside the rendered set still holds the only copy of its comments.
           if (!tree.files.has(relPath)) continue
           const scRel = Sidecar.sidecarPathFor(config.commentsDir, relPath)
           yield* io("remove sidecar", scRel, async () => Fs.rm(await confinedPath(cwd, scRel), { force: true })).pipe(

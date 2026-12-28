@@ -358,6 +358,14 @@ export const runCli = (argv: ReadonlyArray<string>, options?: CliIoOptions): Eff
     const cacheAbs = Path.isAbsolute(effectiveConfig.cacheFile)
       ? effectiveConfig.cacheFile
       : Path.join(cwd, effectiveConfig.cacheFile)
+    const cacheLayer = Cache.fileCacheLayer(cacheAbs, (message) =>
+      Effect.sync(() => {
+        try {
+          stderr(`smithers-comments: warning: ${message}\n`)
+        } catch {
+          // A failed warning writer must not turn a recoverable cache miss into a failed command.
+        }
+      }))
 
     if (command === "check" || command === "lint") {
       const agentChoice = selectAgentLayer(effectiveConfig.agent, cwd)
@@ -366,7 +374,7 @@ export const runCli = (argv: ReadonlyArray<string>, options?: CliIoOptions): Eff
         return 4
       }
       const strict = flags.get("--strict") === true
-      const envLayer = Layer.merge(agentChoice.layer, Cache.fileCacheLayer(cacheAbs))
+      const envLayer = Layer.merge(agentChoice.layer, cacheLayer)
       const Flows = yield* Effect.promise(() => import("./Flows.ts"))
       const res = yield* Effect.result(
         Flows.runCheckRepository({
@@ -404,7 +412,7 @@ export const runCli = (argv: ReadonlyArray<string>, options?: CliIoOptions): Eff
         return 4
       }
       const dryRun = flags.get("--dry-run") === true
-      const envLayer = Layer.merge(agentChoice.layer, Cache.fileCacheLayer(cacheAbs))
+      const envLayer = Layer.merge(agentChoice.layer, cacheLayer)
       const Flows = yield* Effect.promise(() => import("./Flows.ts"))
       const res = yield* Effect.result(
         Flows.runFixRepository({
@@ -524,7 +532,7 @@ export const runCli = (argv: ReadonlyArray<string>, options?: CliIoOptions): Eff
         config: effectiveConfig,
         configPath: loadedRes.success.configPath,
         configExists: loadedRes.success.exists
-      }).pipe(Effect.provide(Cache.fileCacheLayer(cacheAbs)))
+      }).pipe(Effect.provide(cacheLayer))
     )
     if (res._tag === "Failure") {
       stderr(`smithers-comments: status failed: ${res.failure.message}\n`)

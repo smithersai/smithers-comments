@@ -15,6 +15,8 @@ Running `smithers-comments` with `--help` or `-h` prints usage and exits `0`. Ru
 
 - `SMITHERS_COMMENTS_AGENT_CMD` — shell-like command line (supports single/double quotes and backslash escapes) executed when `agent` is `"smithers"`. Prompts are written to stdin and JSON verdicts are read from stdout. Pass `--offline` (or set `"agent": "heuristic"` / `"none"`) to run without an external command.
 
+If the agent fails, `check`, `lint`, and `fix` exit with code `4`. The CLI reports a startup error code such as `ENOENT` when available, a nonzero exit code, a termination signal, or a timeout. It discards the agent's stderr and omits the command, arguments, and raw reply from failure messages. Diagnostics in valid JSON verdicts still appear in check reports.
+
 ## Global options
 
 | Flag                        | Type    | Description                                                                   |
@@ -27,6 +29,8 @@ Running `smithers-comments` with `--help` or `-h` prints usage and exits `0`. Ru
 | `--no-cache`                | boolean | Ignore cached validation verdicts for this run.                               |
 | `--offline`                 | boolean | Use the local deterministic heuristic validator instead of an external model. |
 | `--json`                    | boolean | Print structured JSON output to stdout instead of human-readable text.        |
+
+Cache warnings go to stderr, including the `stderr` writer passed to `Cli.runCli`. They leave the exit code and `--json` report format unchanged. A missing cache is normal and produces no warning. If the cache is unreadable or has an invalid format, the CLI starts with an empty cache. If only some entries are invalid, the CLI keeps the valid entries and reports the number skipped once. For read or write failures, check that `--cache` points to a file in a writable directory.
 
 ## Commands
 

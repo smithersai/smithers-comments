@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Fs from "node:fs/promises"
 import type { Mode } from "./Config.ts"
-import { atomicWrite, canonicalJson, compare, isMissing, sha256 } from "./internal/FsSafe.ts"
+import { atomicWrite, canonicalJson, compare, errorCode, sha256 } from "./internal/FsSafe.ts"
 import type { CommentStyle, LanguageFamily } from "./Lexer.ts"
 import type { Diagnostic } from "./Validator.ts"
 
@@ -142,13 +142,49 @@ const isValidCacheVerdict = (value: unknown): value is CacheVerdict => {
   )
 }
 
+const cacheErrorCode = (cause: unknown): string => {
+  const code = errorCode(cause)
+  return /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? code : "IO_ERROR"
+}
+
+const restoreEntries = (raw: string, entries: Map<string, CacheVerdict>): string | undefined => {
+  let parsed: Partial<PersistedCache>
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return "Invalid JSON in comments cache. Starting with an empty cache."
+  }
+  if (
+    parsed === null ||
+    typeof parsed !== "object" ||
+    Array.isArray(parsed) ||
+    parsed.version !== 1 ||
+    parsed.entries === null ||
+    typeof parsed.entries !== "object" ||
+    Array.isArray(parsed.entries)
+  ) {
+    return "Unsupported comments cache format. Starting with an empty cache."
+  }
+
+  let skipped = 0
+  for (const [key, verdict] of Object.entries(parsed.entries)) {
+    if (isValidCacheVerdict(verdict)) entries.set(key, verdict)
+    else skipped++
+  }
+  if (skipped > 0) return `Skipped ${skipped} invalid comments cache ${skipped === 1 ? "entry" : "entries"}.`
+}
+
 /**
  * Creates an atomically persisted JSON file-backed CommentCacheStore layer.
+ * Reports recoverable errors through the supplied handler or the Effect warning logger.
  *
  * @since 1.0.0
  * @category layers
  */
-export const fileCacheLayer = (cacheFilePath: string): Layer.Layer<CommentCacheStore> =>
+export const fileCacheLayer = (
+  cacheFilePath: string,
+  warn: (message: string) => Effect.Effect<void> = Effect.logWarning
+): Layer.Layer<CommentCacheStore> =>
   Layer.effect(
     CommentCacheStore,
     Effect.gen(function*() {
@@ -157,36 +193,20 @@ export const fileCacheLayer = (cacheFilePath: string): Layer.Layer<CommentCacheS
 
       const raw = yield* Effect.tryPromise({
         try: () => Fs.readFile(cacheFilePath, "utf8"),
-        catch: (cause) => cause
+        catch: cacheErrorCode
       }).pipe(
-        Effect.catch((cause) =>
-          isMissing(cause)
+        Effect.catch((code) =>
+          code === "ENOENT"
             ? Effect.succeed<string | undefined>(undefined)
-            : Effect.logWarning("Failed to read comments cache", cause).pipe(Effect.as(undefined))
+            : warn(`Failed to read comments cache (${code}). Starting with an empty cache.`).pipe(
+              Effect.as(undefined)
+            )
         )
       )
 
       if (raw !== undefined) {
-        try {
-          const parsed = JSON.parse(raw) as Partial<PersistedCache>
-          if (
-            parsed !== null &&
-            typeof parsed === "object" &&
-            !Array.isArray(parsed) &&
-            parsed.version === 1 &&
-            parsed.entries !== null &&
-            typeof parsed.entries === "object" &&
-            !Array.isArray(parsed.entries)
-          ) {
-            for (const [key, verdict] of Object.entries(parsed.entries)) {
-              if (isValidCacheVerdict(verdict)) {
-                entries.set(key, verdict)
-              }
-            }
-          }
-        } catch {
-          // Ignore corrupted cache file; fresh entries will overwrite cleanly on flush
-        }
+        const warning = restoreEntries(raw, entries)
+        if (warning !== undefined) yield* warn(warning)
       }
 
       return {
@@ -207,14 +227,14 @@ export const fileCacheLayer = (cacheFilePath: string): Layer.Layer<CommentCacheS
             const payload: PersistedCache = { version: 1, entries: sorted }
             yield* Effect.tryPromise({
               try: () => atomicWrite(cacheFilePath, JSON.stringify(payload, null, 2) + "\n"),
-              catch: (cause) => cause
+              catch: cacheErrorCode
             }).pipe(
               Effect.tap(() =>
                 Effect.sync(() => {
                   dirty = false
                 })
               ),
-              Effect.catch((error) => Effect.logWarning("Failed to persist comments cache", error))
+              Effect.catch((code) => warn(`Failed to write comments cache (${code}).`))
             )
           })
       }

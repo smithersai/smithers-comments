@@ -55,6 +55,8 @@ smithers-comments check (mode: inline)
   cache: 33 hits, 1 miss (1 agent call)
 ```
 
+When scripting `smithers-comments check --json`, read the report from stdout and keep stderr separate. Cache warnings leave the report format and exit code unchanged. If a cache write fails, check the parent directory permissions. If the agent fails, the CLI exits with code `4`. An `ENOENT` startup diagnostic can mean the executable is missing. Verify its installation and the working directory before retrying. See [CLI diagnostics](../reference/cli.md).
+
 To repair stale or invalid comments automatically through the Smithers fix workflow:
 
 ```sh
@@ -143,9 +145,9 @@ export const Package = Smithers.Package({
 
 The command tests run the shell function from this guide outside the checkout and check its help output.
 The repository tests exercise malformed and orphaned sidecars and check that a failed source replacement restores
-the original sidecar bytes.
+the original sidecar bytes. They also verify that a failed agent leaves source intact. The [cache tests](../../test/cli-cache-warnings.test.ts) parse stdout after a read or write failure.
 
-After installing dependencies, run `pnpm exec vitest run test/documented-commands.test.ts test/cli-repository.test.ts` from the repository root.
+After installing dependencies, run `pnpm exec vitest run test/documented-commands.test.ts test/cli-repository.test.ts test/cli-cache-warnings.test.ts` from the repository root.
 
 See [documented-commands.test.ts](../../test/documented-commands.test.ts) and [cli-repository.test.ts](../../test/cli-repository.test.ts).
 Update this page in the same change as a [linked test](../../.smithers/doc-tests.json).
