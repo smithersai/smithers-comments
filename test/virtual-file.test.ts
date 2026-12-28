@@ -4,7 +4,7 @@ import * as Exit from "effect/Exit"
 import * as Fs from "node:fs/promises"
 import * as Os from "node:os"
 import * as Path from "node:path"
-import { Lexer, type Sidecar, Targets, targets, VirtualFile } from "../src/index.ts"
+import { Config, Extract, Lexer, Sidecar, Targets, targets, VirtualFile } from "../src/index.ts"
 
 describe("VirtualFile & Smithers Targets", () => {
   it.effect("projects external comments into clean TypeScript preserving indentation, shebang, and pragmas", () =>
@@ -130,6 +130,40 @@ describe("VirtualFile & Smithers Targets", () => {
         "web/index.html"
       )
       expect(html.content).toBe("<!-- Primary content -->\n<main>Hi</main>\n")
+    }))
+
+  it.effect("round-trips extract and render in source order for ten or more comments on one symbol", () =>
+    Effect.gen(function*() {
+      const commented = (prefix: string, count: number): string =>
+        Array.from({ length: count }, (_, i) => `// ${prefix} ${i + 1}\n`).join("") + "export function run() {}\n"
+
+      for (const count of [9, 10, 11, 101]) {
+        const source = commented("note", count)
+        const extracted = Extract.extractFile(source, "src/run.ts", Config.defaultConfig)
+        const vf = yield* VirtualFile.projectFile(extracted.cleanCode, extracted.sidecar, "src/run.ts")
+        expect(vf.content).toBe(source)
+      }
+
+      // A later extract merges into the existing sidecar, renaming colliding ids
+      const cwd = yield* Effect.promise(() => Fs.mkdtemp(Path.join(Os.tmpdir(), "sc-merge-")))
+      try {
+        yield* Effect.promise(() => Fs.mkdir(Path.join(cwd, "src")))
+        let existing: Sidecar.SidecarDocument | undefined
+        for (let i = 1; i <= 11; i++) {
+          const extracted = Extract.extractFile(
+            `// note ${i}\nexport function run() {}\n`,
+            "src/run.ts",
+            Config.defaultConfig
+          )
+          yield* Extract.writeExtractedFile(cwd, extracted, existing, false)
+          const raw = yield* Effect.promise(() => Fs.readFile(Path.join(cwd, extracted.sidecarPath), "utf8"))
+          existing = yield* Sidecar.parseSidecar(raw, extracted.sidecarPath)
+        }
+        const vf = yield* VirtualFile.projectFile("export function run() {}\n", existing, "src/run.ts")
+        expect(vf.content).toBe(commented("note", 11))
+      } finally {
+        yield* Effect.promise(() => Fs.rm(cwd, { recursive: true, force: true }))
+      }
     }))
 
   it.effect("fails on unresolved anchor by default, and skips cleanly with onUnresolved: skip", () =>

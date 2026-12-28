@@ -67,7 +67,8 @@ it("orders a crowded projection bucket without perturbing source or line mapping
     ...doc,
     entries: doc.entries.map((entry) => ({ ...entry, anchor: doc.entries[0]!.anchor })).reverse()
   }
-  const ids = crowded.entries.map((entry) => entry.id).sort()
+  // The fixture starts in numeric order (c2 before c10). Only the projection input is reversed.
+  const ids = doc.entries.map((entry) => entry.id)
   measure("single-anchor projection", () => VirtualFile.projectFileSync(source, crowded, path), (result) => {
     if (!result.ok) throw result.error
     expect(result.file.lineMap.map((span) => span.commentId)).toEqual(ids)

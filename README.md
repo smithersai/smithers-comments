@@ -85,3 +85,14 @@ smithers-comments render --out .smithers/comments-view
 ## License
 
 MIT
+
+## Checking the documented behavior
+
+The command tests run the shell function from this guide outside the checkout and check its help output.
+The repository tests exercise malformed and orphaned sidecars and check that a failed source replacement restores
+the original sidecar bytes.
+
+After installing dependencies, run `pnpm exec vitest run test/documented-commands.test.ts test/cli-repository.test.ts` from the repository root.
+
+See [documented-commands.test.ts](test/documented-commands.test.ts) and [cli-repository.test.ts](test/cli-repository.test.ts).
+Update this page in the same change as a [linked test](.smithers/doc-tests.json).

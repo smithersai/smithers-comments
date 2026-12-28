@@ -123,6 +123,7 @@ smithers-comments extract [paths...] [--dir .comments] [--dry-run] [--json]
 Behavior:
 
 - Extracts all non-pragma comments from each matched source file.
+- Follows YAML and shell rules for `#`, so strings, block scalars, heredocs, `$#`, `${#name}` and URL fragments stay in the source.
 - Computes stable IDs, symbol/line anchors, placements, styles, and `code-hash` values.
 - Writes canonical sidecars to `<dir>/<relpath>.md` and updates the source files with prose comments removed (collapsing blank comment-only lines cleanly without altering code indentation or pragmas).
 - Leaves source files with zero prose comments completely untouched.
