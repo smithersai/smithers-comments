@@ -24,7 +24,7 @@ only. Hashes detect source drift without proving equivalence to TypeScript.
 [FV] src/VirtualFile.ts d485f728c5ba64d63cf4fc4bbd14a20d6cd6d7c89a790d2fdb1d4b0ccda9b36e formal/Projection.lean Inclusive ranges count emitted lines. Materialization additionally relies on confined paths.
 [ARG] src/index.ts 187b1494e609ea60e6aac449354a71e4b441c447baa4139682c536e7ed37c1f1 src/index.ts Static re-exports delegate runtime effects to the audited modules.
 [TEST] src/internal/CommentOrder.ts 5c7bcbf7c3824ef2a1b66e14d177ac0969eb26e56684cba27be71deebfab8ca8 test/comment-order.test.ts Pure total order over untrusted ids. Compares digit runs as text without number parsing.
-[TEST] src/internal/DocTags.ts 197d156b51641d01f40b2803084922c0765c7b76d4086c630579649284e84214 test/doc-tags.test.ts Rename only the parsed root. Split path and symbol before repository probes.
+[TEST] src/internal/DocTags.ts 73a0243c1a8dd086bff0cb081ada117297e82eb4d5518cdebb83ac5a6a5293e9 test/doc-tags.test.ts Rename only the parsed root. Split path and symbol before repository probes. Ignore references in matching backtick runs.
 [FV] src/internal/FsSafe.ts ee2c640e76624429aac40293327ea17f3dcae0d79971cdec61df2f9024aa70d0 formal/CommentsFormal.lean Lexical traversal exclusion precedes lstat checks and sibling temporary writes.
 [TEST] src/internal/HashScan.ts 442b588d0dc967837720191c7c6489eceacd71ba234852a0c0832f1ec3c96ff7 test/hash-dialects.test.ts Keep every ambiguous hash in the source because extraction deletes reported spans.
 [TEST] src/internal/JsRegex.ts bb1bdc77dcfad08572d3c8c119161b6cf866c51f73e883872ea01e78ff878867 test/e2e.test.ts Skip literal delimiters without consuming the next parameter or scanning past a newline.
