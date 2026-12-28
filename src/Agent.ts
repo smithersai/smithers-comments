@@ -410,14 +410,29 @@ export const parseAgentReply = (req: ValidationRequest, reply: string): Validati
   }
 }
 
+// The command, arguments and stderr can all contain private data.
+const spawnAgent = (options: CommandAgentOptions) =>
+  spawn(options.command, [...(options.args ?? [])], {
+    cwd: options.cwd,
+    stdio: ["pipe", "pipe", "ignore"]
+  })
+
+const spawnError = (error: unknown): AgentError => {
+  const code = error instanceof Error && "code" in error ? error.code : undefined
+  const reason = typeof code === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? ` (${code})` : ""
+  return new AgentError({ message: `Agent command failed to start${reason}` })
+}
+
 const runAgentCommand = (options: CommandAgentOptions, prompt: string): Effect.Effect<string, AgentError> =>
   Effect.callback<string, AgentError>((resume) => {
-    const child = spawn(options.command, [...(options.args ?? [])], {
-      cwd: options.cwd,
-      stdio: ["pipe", "pipe", "pipe"]
-    })
+    let child: ReturnType<typeof spawnAgent>
+    try {
+      child = spawnAgent(options)
+    } catch (error) {
+      resume(Effect.fail(spawnError(error)))
+      return
+    }
     let stdout = ""
-    let stderr = ""
     let settled = false
 
     const finish = (eff: Effect.Effect<string, AgentError>) => {
@@ -432,27 +447,25 @@ const runAgentCommand = (options: CommandAgentOptions, prompt: string): Effect.E
       finish(Effect.fail(new AgentError({ message: `Agent command timed out after ${options.timeoutMs ?? 60_000}ms` })))
     }, options.timeoutMs ?? 60_000)
 
-    // Decode through the stream so a character split across chunks stays intact.
-    child.stdout.setEncoding("utf8")
-    child.stderr.setEncoding("utf8")
-    child.stdout.on("data", (chunk: string) => {
-      stdout += chunk
-    })
-    child.stderr.on("data", (chunk: string) => {
-      stderr += chunk
-    })
+    // EMFILE and ENFILE can return a child without pipes and report the error on the next tick.
     child.on("error", (err) => {
-      finish(Effect.fail(new AgentError({ message: `Agent command failed to start: ${err.message}` })))
+      finish(Effect.fail(spawnError(err)))
     })
-    child.on("close", (code) => {
+    child.on("close", (code, signal) => {
       if (code === 0) finish(Effect.succeed(stdout))
-      else finish(Effect.fail(new AgentError({ message: `Agent command exited ${code}: ${stderr.trim()}` })))
+      else if (signal !== null) finish(Effect.fail(new AgentError({ message: `Agent command killed by ${signal}` })))
+      else finish(Effect.fail(new AgentError({ message: `Agent command exited ${code}` })))
     })
 
-    child.stdin.on("error", () => {
+    // Decode through the stream so a character split across chunks stays intact.
+    child.stdout?.setEncoding("utf8")
+    child.stdout?.on("data", (chunk: string) => {
+      stdout += chunk
+    })
+    child.stdin?.on("error", () => {
       // Ignore EPIPE when the subprocess exits or fails to spawn before consuming stdin
     })
-    child.stdin.end(prompt)
+    child.stdin?.end(prompt)
     return Effect.sync(() => {
       clearTimeout(timer)
       if (!settled) child.kill("SIGTERM")

@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect"
 import * as Fs from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { expect, it, onTestFinished } from "vitest"
+import { expect, it, onTestFinished, vi } from "vitest"
 import { Cli, Config, Extract, Sidecar } from "../src/index.ts"
 
 const workspace = async () => {
@@ -222,6 +222,45 @@ it("distinguishes absent commands, broken arguments and unreadable replies from 
   await invoke(0, "check", "--offline")
   await write(".smithers/comments.json", JSON.stringify({ agent: "none" }))
   expect(JSON.parse((await invoke(0, "check", "--json")).out)).toMatchObject({ agentCalls: 0, commentsChecked: 1 })
+})
+
+it("reports agent failures without copying private command or output into check and fix errors", async () => {
+  const { invoke, write, read } = await workspace()
+  const key = "SMITHERS_COMMENTS_AGENT_CMD"
+  onTestFinished(() => {
+    vi.unstubAllEnvs()
+  })
+  const source = "// Preserve the stable order.\nexport const n = 1\n"
+  await write(".smithers/comments.json", JSON.stringify({ agent: "smithers" }))
+  await write("src/test.ts", source)
+  await write(
+    "private-agent.cjs",
+    `
+    const prompt = require("node:fs").readFileSync(0, "utf8")
+    const repair = prompt.startsWith("Repair ")
+    if (process.argv[2] === "fix" && !repair) {
+      console.log(JSON.stringify({ ok: false, diagnostics: [] }))
+    } else {
+      console.error("private-stderr\\n".repeat(65536))
+      console.log("private-stdout")
+      process.exitCode = repair ? 24 : 23
+    }
+  `
+  )
+  for (const command of ["check", "fix"]) {
+    vi.stubEnv(key, "./private-missing-agent")
+    const missing = await invoke(4, command)
+    expect(missing.out).toBe("")
+    expect(missing.err).toContain("Agent command failed to start (ENOENT)")
+    expect(missing.err).not.toContain("private-")
+
+    vi.stubEnv(key, `${JSON.stringify(process.execPath)} private-agent.cjs ${command}`)
+    const failed = await invoke(4, command, "--json")
+    expect(failed.out).toBe("")
+    expect(failed.err).toContain(`Agent command exited ${command === "fix" ? 24 : 23}`)
+    expect(failed.err).not.toContain("private-")
+  }
+  expect(await read("src/test.ts")).toBe(source)
 })
 
 it("rolls back sidecars byte-for-byte if the source cannot be replaced and retries without losing entries", async () => {

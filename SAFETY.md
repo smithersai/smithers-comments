@@ -10,10 +10,10 @@ only. Hashes detect source drift without proving equivalence to TypeScript.
 
 ```text
 [TEST] bin/smithers-comments.mjs 5d6a097c50e2957fbce2ceadafe04cc7f7ad9636b0766daec51a14cbb7652481 test/e2e.test.ts Selects local or packaged CLI and sanitizes fatal stderr.
-[FUZZ] src/Agent.ts df2fd1d0abe26f54ac90b2eb9d21c913aba4fb60b414dbe0237ca7f4a15cbdc6 test/fuzz.test.ts Treat configured shell commands as trusted. Parse replies as untrusted balanced JSON.
+[FUZZ] src/Agent.ts 29cc643e0efaaa0d8b8aabe7eb9775be436edd901e850a181a1325433b674a49 test/fuzz.test.ts Parse untrusted replies as balanced JSON. Discard child stderr and exclude command text and output from process failures (test/cli-repository.test.ts and test/flow-execution.test.ts).
 [TEST] src/Anchor.ts 773815350adecd0712d19f95b528ada73f819765dd8969709737ebe658ce2843 test/anchor.test.ts Keep Python class names distinct from legacy sidecar keys, resolve duplicate patterns deterministically and cap nested signature scans at 8,192 characters.
-[TEST] src/Cache.ts 6bce531db42c3fce75df01474afeeddac333920846112dcfcde0c92776819126 test/workflow-cache.test.ts Validate persisted verdicts and use a null prototype before atomic replacement.
-[TEST] src/Cli.ts 061a246702239a8d3b2d5d5bae4c97925a91fdfbfc94135dd5e9fac5b0ed6215 test/cli-repository.test.ts Render help returns before loading configuration or writing files. Conflicting destinations fail before rendering.
+[TEST] src/Cache.ts d01eb9967a4276a075aec1b71ee436d2f8c092885f93eebfac354e926be1faad test/workflow-cache.test.ts Validate persisted verdicts and use a null prototype before atomic replacement. Report only bounded error codes and aggregate rejected entries (test/cli-cache-warnings.test.ts).
+[TEST] src/Cli.ts 20eba2bfa3f7d15c90f44d653551a3e062fb675d62b58aaff66186319dc76ed6 test/cli-repository.test.ts Render help returns before loading configuration or writing files. Conflicting destinations fail before rendering. Cache warnings use injected stderr and preserve JSON stdout (test/cli-cache-warnings.test.ts).
 [TEST] src/Config.ts f6ade098d4d6e5842f32b9529cbe365c5b3fe2e9853e3aee1cf7beefb9086786 test/config.test.ts Reject invalid repository settings before enabling write modes.
 [TEST] src/Extract.ts 7ded77899834f695d3d6801b84feb0de1dbdd72b00629609957efdaf62bda727 test/e2e.test.ts Preserve pragmas when removing spans and exporting sidecars.
 [TEST] src/Flows.ts 447cc72c527507ffad37bff94bafc33c2579d04207e90034d092330ec6e578a5 test/workflow-cache.test.ts Reuse verdicts only for matching inputs. Flush after validation.

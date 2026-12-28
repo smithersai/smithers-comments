@@ -55,6 +55,8 @@ smithers-comments extract
 smithers-comments render --out .smithers/comments-view
 ```
 
+For automation, use `smithers-comments check --json` and capture stdout separately. Recoverable cache problems produce warnings on stderr. If the configured agent cannot run, check the [CLI reference](docs/reference/cli.md) for exit code 4 and the startup or process diagnostic.
+
 ## Verification, Formal Proofs, Fuzzing & Benchmarks
 
 | Pillar               | Command                                         | Cloudflare verification                                          |
@@ -90,9 +92,9 @@ MIT
 
 The command tests run the shell function from this guide outside the checkout and check its help output.
 The repository tests exercise malformed and orphaned sidecars and check that a failed source replacement restores
-the original sidecar bytes.
+the original sidecar bytes. They also verify that a failed agent leaves source intact. The [cache tests](test/cli-cache-warnings.test.ts) parse stdout after a read or write failure.
 
-After installing dependencies, run `pnpm exec vitest run test/documented-commands.test.ts test/cli-repository.test.ts` from the repository root.
+After installing dependencies, run `pnpm exec vitest run test/documented-commands.test.ts test/cli-repository.test.ts test/cli-cache-warnings.test.ts` from the repository root.
 
 See [documented-commands.test.ts](test/documented-commands.test.ts) and [cli-repository.test.ts](test/cli-repository.test.ts).
 Update this page in the same change as a [linked test](.smithers/doc-tests.json).

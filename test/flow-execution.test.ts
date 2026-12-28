@@ -101,8 +101,14 @@ it("the command backend distinguishes spawn, process, timeout, and reply failure
     )
   const command = process.execPath
   const missing = { command: join(tmpdir(), "missing-" + randomUUID()) }
-  expect((await run(missing)).message).toContain("failed to start")
-  expect((await run({ command, args: ["--check"] })).message).toContain("Agent command exited 1:")
+  expect((await run(missing)).message).toBe("Agent command failed to start (ENOENT)")
+  expect((await run({ command, args: ["private\0argument"] })).message)
+    .toBe("Agent command failed to start (ERR_INVALID_ARG_VALUE)")
+  expect((await run({ command, args: ["--check"] })).message).toBe("Agent command exited 1")
+  if (process.platform !== "win32") {
+    const signal = await run({ command, args: ["-e", "process.kill(process.pid, 'SIGTERM')"] })
+    expect(signal.message).toBe("Agent command killed by SIGTERM")
+  }
   expect((await run({ command, args: ["--version"] })).message).toBe("Agent returned unreadable JSON reply.")
   expect((await run({ command, args: ["--version"] }, true)).message).toBe("Agent returned unreadable JSON fix reply.")
   expect((await run({ command, args: ["-e", "setTimeout(() => {}, 60000)"], timeoutMs: 50 })).message)

@@ -100,7 +100,7 @@ import {
 - `Cache.computeCacheKey(input: CacheKeyInput): string` — deterministic SHA-256 hex string.
 - `Cache.CommentCacheStore` — Effect `Context.Service` with `get`, `set`, `size`, `flush`.
 - `Cache.memoryCacheLayer(): Layer.Layer<CommentCacheStore>`
-- `Cache.fileCacheLayer(cacheFilePath: string): Layer.Layer<CommentCacheStore>`
+- `Cache.fileCacheLayer(cacheFilePath: string, warn?: (message: string) => Effect.Effect<void>): Layer.Layer<CommentCacheStore>` — sends recovery and I/O warnings to the supplied handler or the Effect warning logger.
 
 ## `Agent`
 
