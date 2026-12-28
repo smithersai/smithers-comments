@@ -236,6 +236,64 @@ describe("CLI E2E", () => {
         tags: ["payload The encoded message to send", "limit Maximum retry count", "debug Enables tracing"],
         stale: "debug",
         repaired: ["payload The encoded message to send", "limit Maximum retry count"]
+      },
+      {
+        "description": "accepts a record type",
+        "declaration": "export function load(user: unknown) {}",
+        "tags": ["{{ id: string }} user Account owner"]
+      },
+      {
+        "description": "keeps a deeply nested type",
+        "declaration": "export function load(user: unknown) {}",
+        "tags": ["{{ item: { count: number } }} user Inventory object"]
+      },
+      {
+        "description": "preserves a closing brace in a quoted key",
+        "declaration": "export function load(user: unknown) {}",
+        "tags": ["{{ '}': string }} user Named field"]
+      },
+      {
+        "description": "preserves optional record parameters",
+        "declaration": "export function load(user: unknown) {}",
+        "tags": ["{{ size: number }} [user] Optional input"]
+      },
+      {
+        "description": "renames the parameter without touching the type",
+        "declaration": "export function load(user: unknown) {}",
+        "tags": ["{old} old Previous value"],
+        "stale": "old",
+        "repaired": ["{old} user Previous value"]
+      },
+      {
+        "description": "preserves type names containing the old parameter",
+        "declaration": "export function load(user: unknown) {}",
+        "tags": ["{Folder} old Record owner"],
+        "stale": "old",
+        "repaired": ["{Folder} user Record owner"]
+      },
+      {
+        "description": "renames only the root of a property tag",
+        "declaration": "export function load(user: unknown) {}",
+        "tags": ["{{ old: number }} old.name Display label"],
+        "stale": "old",
+        "repaired": ["{{ old: number }} user.name Display label"]
+      },
+      {
+        "description": "preserves default values and prose when renaming",
+        "declaration": "export function load(user: unknown) {}",
+        "tags": ["{old} [old=old] The old input"],
+        "stale": "old",
+        "repaired": ["{old} [user=old] The old input"]
+      },
+      {
+        "description": "preserves callback object types",
+        "declaration": "export function load(user: unknown) {}",
+        "tags": ["{(x: {id: number}) => void} user Verify each record"]
+      },
+      {
+        "description": "allows links to functions with empty parens",
+        "declaration": "export function load(user: unknown) {}",
+        "tags": ["user Details from @ref load()."]
       }
     ].map(({ container, declaration, file, repaired, stale, tags, description }, i) => {
       const indent = /^\s*/.exec(declaration)?.[0] ?? ""

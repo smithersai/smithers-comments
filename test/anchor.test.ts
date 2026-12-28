@@ -78,6 +78,20 @@ describe("Anchor", () => {
       .toEqual(["stale-param"])
   })
 
+  it("omits the Python class delimiter while retaining earlier sidecar lookups and Ruby qualifiers", () => {
+    const source = "class Window:\n    pass\nclass Window(Base):\n    pass"
+    const index = Anchor.indexSource(source, "hash", "src/view.py")
+    expect(index.symbols.map((s) => s.name)).toEqual(["Window", "Window"])
+    for (const [symbol, hint, line] of [["Window", 1, 1], ["Window", 3, 3], ["Window:", 3, 1]] as const) {
+      expect(Anchor.resolveAnchorIndexed(index, { kind: "symbol", symbol }, "before", hint)).toMatchObject({
+        ok: true,
+        anchor: { line }
+      })
+    }
+    const ruby = Anchor.indexSource("class App::Views::Window", "hash", "lib/view.rb")
+    expect([...ruby.symbolsByName.keys()]).toEqual(["App::Views::Window"])
+  })
+
   it.each([
     {
       description: "callback types that return another callback",

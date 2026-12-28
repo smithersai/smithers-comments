@@ -89,6 +89,7 @@ When resolving a comment against a source file:
 
 1. **`file`** — anchors to line `1` (or immediately after a leading shebang/SPDX header when `placement: "before"`), or end of file when `placement: "after"`.
 2. **`symbol <name>`** — searches the source file for a declaration matching `<name>` (functions, classes, methods, interfaces, types, constants, Rust `fn`/`struct`/`enum`/`impl`, Go `func`/`type`, Python `def`/`class`).
+   - For Python `class Window:`, use `anchor: symbol Window` or `@ref Window`. Older sidecars with `symbol Window:` still resolve to that declaration. Ruby names such as `Views::Window` keep their full qualification.
    - If exactly one declaration matches, resolves to that declaration's line — even if earlier lines were added or removed.
    - If multiple declarations match and a `line` hint is present, selects the match closest to `line`; if no `line` hint is present, reports an `ambiguous-anchor` diagnostic.
    - If no declaration matches, reports a `dangling-anchor` diagnostic.

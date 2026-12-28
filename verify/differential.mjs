@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import { parseParamTags, repairParamTags } from "../src/internal/DocTags.ts"
 import { safeRelative } from "../src/internal/FsSafe.ts"
 import { lexComments } from "../src/Lexer.ts"
 
@@ -29,3 +30,29 @@ for (const [i, path] of paths.entries()) {
   assert.equal(comments[0].body, raw.slice(2).trim())
 }
 console.log(paths.length, "Lean path comparisons and", paths.length, "lexer cases passed")
+
+// Duplicate tags must consume the same parameter slot, including when the first occurrence
+// is a property. Compare names parsed back out of the actual text with the Lean plan.
+const names = ["x", "_row", "a2", "$key", "z", "size", "first", "last"]
+const generate = () => Array.from({ length: pick([0, 1, 2, 4, 8, 16]) }, () => pick(names))
+const plans = Array.from({ length: 4096 }, () => ({ params: [...new Set(generate())], tags: generate() }))
+const planned = spawnSync("lake", ["env", "lean", "--run", "ParamOracle.lean"], {
+  cwd: "formal",
+  input: plans.map(({ params, tags }) => params.join(" ") + "|" + tags.join(" ")).join("\n") + "\n",
+  encoding: "utf8"
+})
+assert.equal(planned.status, 0, planned.stderr + planned.stdout.slice(0, 500))
+const expected = planned.stdout.trimEnd().split("\n")
+assert.equal(expected.length, plans.length)
+for (const [i, { params, tags }] of plans.entries()) {
+  const text = tags.map((name, n) =>
+    "@param " + pick([name, name + ".id", "[" + name + "]", "{string} " + name, "..." + name]) + " Tag " + n
+  ).join("\n")
+  const repaired = repairParamTags(text, params)
+  const parsed = parseParamTags(repaired)
+  const context = JSON.stringify({ params, text, repaired })
+  assert.deepEqual(parsed.malformed, [], context)
+  assert.equal("=" + parsed.tags.map((tag) => tag.name).join(" "), expected[i], context)
+  assert.equal(repairParamTags(repaired, params), repaired, context)
+}
+console.log(plans.length, "Lean parameter-repair comparisons and idempotence checks passed")

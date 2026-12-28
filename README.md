@@ -62,7 +62,7 @@ smithers-comments render --out .smithers/comments-view
 | Typecheck & lint     | `pnpm check && pnpm circular && pnpm lint`      | Types, imports, ESLint and formatting                            |
 | Unit, property & E2E | `pnpm test`                                     | Includes CLI, cache persistence and docs parity                  |
 | Adversarial fuzzing  | `pnpm test:fuzz`                                | Feedback-guided parser, path, projection and cache tests         |
-| Formal verification  | `pnpm formal`                                   | 32 Lean theorems covering paths, JSON scanning and virtual spans |
+| Formal verification  | `pnpm formal`                                   | 43 Lean theorems covering paths, JSON scanning and virtual spans |
 | Differential checks  | `node verify/differential.mjs` after Lean build | 12,000 Lean path comparisons and 12,000 lexer cases              |
 | SMT                  | `python3 verify/smt/run_smt_suite.py --check`   | 4 Z3 models with 4 source pins and satisfiable premises          |
 | Safety audit         | `python3 scripts/check-safety-audit.py`         | 18 runtime files reviewed in [SAFETY.md](./SAFETY.md)            |

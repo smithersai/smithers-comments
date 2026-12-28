@@ -1,4 +1,5 @@
 import Projection
+import ParamRepair
 /-
   CommentsFormal.lean
 
@@ -557,6 +558,31 @@ theorem scanBalancedFrom_eq_reject (accept : List Char → Bool) (cs : List Char
     simp [hrej]
   · rfl
 
+/-- An arbitrary prefix of unmatched openings and rejected candidates cannot
+    hide the first accepted object, even if it lies inside a rejected span. -/
+theorem scanBalancedFrom_first_accepted (accept : List Char → Bool) (cs : List Char)
+    (start target stop : Nat) (hle : start ≤ target)
+    (before : ∀ i, start ≤ i → i < target → ∀ j,
+      findClose cs i = some j → accept (slice cs i j) = false)
+    (found : findClose cs target = some stop)
+    (accepted : accept (slice cs target stop) = true) :
+    scanBalancedFrom accept cs start = (target, stop) :: scanBalancedFrom accept cs stop := by
+  obtain ⟨hmin, hmax, _⟩ := findClose_sound found
+  by_cases heq : start = target
+  · subst start
+    exact scanBalancedFrom_eq_accept accept cs (by omega) found accepted
+  · have step : scanBalancedFrom accept cs start = scanBalancedFrom accept cs (start + 1) := by
+      cases h : findClose cs start with
+      | none => exact scanBalancedFrom_eq_none accept cs (by omega) h
+      | some j =>
+        exact scanBalancedFrom_eq_reject accept cs (by omega) h
+          (before start (by omega) (by omega) j h)
+    rw [step]
+    exact scanBalancedFrom_first_accepted accept cs (start + 1) target stop (by omega)
+      (fun i hi => before i (by omega)) found accepted
+termination_by target - start
+decreasing_by omega
+
 theorem scanBalancedFrom_sound (accept : List Char → Bool) (cs : List Char) (i : Nat) :
     SpansOrderedFrom i (scanBalancedFrom accept cs i) ∧
     (∀ s e, (s, e) ∈ scanBalancedFrom accept cs i →
@@ -650,5 +676,20 @@ theorem scanBalancedSpans_finds_two_objects :
   rw [scanBalancedFrom_eq_none (i := 6) _ _ (by decide) (by decide)]
   rw [scanBalancedFrom_eq_accept (i := 7) (endPos := 10) _ _ (by decide) (by decide) rfl]
   rw [scanBalancedFrom_eq_end (i := 10) _ _ (by decide)]
+
+/-! ## 3. Parameter repair on UTF-16 code units
+
+Given the root position and width found by the parser, slicing at those
+offsets preserves the type and trailing text even if either contains the old
+name. Parser boundaries are exercised separately in test/doc-tags.test.ts. -/
+
+def renameRoot (line : List UInt16) (start width : Nat) (newName : List UInt16) : List UInt16 :=
+  line.take start ++ newName ++ line.drop (start + width)
+
+theorem renameRoot_preserves_surroundings (pre name post replacement : List UInt16) :
+    renameRoot (pre ++ name ++ post) pre.length name.length replacement =
+      pre ++ replacement ++ post := by
+  unfold renameRoot
+  rw [← List.length_append, List.drop_left, List.append_assoc pre name, List.take_left]
 
 end CommentsFormal
