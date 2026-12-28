@@ -31,6 +31,27 @@ const workspace = async () => {
   return { cwd, invoke, write, read }
 }
 
+it("render help explains destinations and read-only options without touching the workspace", async () => {
+  const { cwd, invoke } = await workspace()
+  const help = await invoke(0, "render", "--help")
+  expect(help.err).toBe("")
+  expect(help.out).toContain("smithers-comments render [paths...]")
+  expect(help.out).toContain("in memory")
+  expect(help.out).toContain("mutually exclusive")
+  expect(help.out).toMatch(/--file <path>.*stdout/)
+  expect(help.out).toMatch(/--out <dir>.*write/i)
+  expect(help.out).toMatch(/--in-place .*source files/)
+  expect(help.out).toMatch(/--check .*requires --out/i)
+  expect(help.out).toMatch(/--remove-sidecars .*requires --in-place/i)
+  expect(help.out).toContain("smithers-comments render --out .smithers/comments-view --check")
+  expect(await invoke(0, "render", "-h", "--out", "view", "--config", "absent.json")).toEqual(help)
+  const globalHelp = await invoke(0, "--help")
+  expect(globalHelp.out).toContain("Global options:")
+  expect(await invoke(0)).toEqual(globalHelp)
+  expect(await invoke(0, "render", "--version")).toEqual(await invoke(0, "-v"))
+  expect(await Fs.readdir(cwd)).toEqual([])
+})
+
 it("CLI reports conflicting and incomplete options before touching the workspace", async () => {
   const { cwd, invoke } = await workspace()
   expect(await Cli.runCliMain(["--version"], cwd)).toBe(0)

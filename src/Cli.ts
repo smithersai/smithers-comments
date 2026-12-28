@@ -49,6 +49,29 @@ Global options:
   -v, --version            Show version
 `
 
+const RENDER_HELP = `smithers-comments render [paths...] [options]
+
+Combine source files with their external comments. By default, render keeps
+the result in memory and prints a summary without writing files.
+
+Destinations (mutually exclusive)
+  --file <path>       Print one rendered file to stdout.
+  --out <dir>         Write the rendered files under <dir>.
+  --in-place          Write comments back into the source files.
+
+Options
+  --check             Requires --out. Compare files without writing.
+                      Exit with code 1 if a file differs or is missing.
+  --remove-sidecars   Requires --in-place. Delete matching sidecars after writing.
+  --json              Print the report as JSON, even with --file.
+
+Read-only examples
+  smithers-comments render --file src/index.ts
+  smithers-comments render --out .smithers/comments-view --check
+
+Run smithers-comments --help for global options.
+`
+
 /**
  * Injectable working directory and output writers for running the CLI programmatically.
  *
@@ -235,7 +258,7 @@ export const runCli = (argv: ReadonlyArray<string>, options?: CliIoOptions): Eff
       return 0
     }
     if (flags.get("--help") === true || flags.get("-h") === true || command === undefined) {
-      stdout(HELP_TEXT)
+      stdout(command === "render" ? RENDER_HELP : HELP_TEXT)
       return 0
     }
     if (!KNOWN_COMMANDS.has(command)) {
