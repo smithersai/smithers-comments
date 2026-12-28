@@ -557,6 +557,31 @@ theorem scanBalancedFrom_eq_reject (accept : List Char → Bool) (cs : List Char
     simp [hrej]
   · rfl
 
+/-- An arbitrary prefix of unmatched openings and rejected candidates cannot
+    hide the first accepted object, even if it lies inside a rejected span. -/
+theorem scanBalancedFrom_first_accepted (accept : List Char → Bool) (cs : List Char)
+    (start target stop : Nat) (hle : start ≤ target)
+    (before : ∀ i, start ≤ i → i < target → ∀ j,
+      findClose cs i = some j → accept (slice cs i j) = false)
+    (found : findClose cs target = some stop)
+    (accepted : accept (slice cs target stop) = true) :
+    scanBalancedFrom accept cs start = (target, stop) :: scanBalancedFrom accept cs stop := by
+  obtain ⟨hmin, hmax, _⟩ := findClose_sound found
+  by_cases heq : start = target
+  · subst start
+    exact scanBalancedFrom_eq_accept accept cs (by omega) found accepted
+  · have step : scanBalancedFrom accept cs start = scanBalancedFrom accept cs (start + 1) := by
+      cases h : findClose cs start with
+      | none => exact scanBalancedFrom_eq_none accept cs (by omega) h
+      | some j =>
+        exact scanBalancedFrom_eq_reject accept cs (by omega) h
+          (before start (by omega) (by omega) j h)
+    rw [step]
+    exact scanBalancedFrom_first_accepted accept cs (start + 1) target stop (by omega)
+      (fun i hi => before i (by omega)) found accepted
+termination_by target - start
+decreasing_by omega
+
 theorem scanBalancedFrom_sound (accept : List Char → Bool) (cs : List Char) (i : Nat) :
     SpansOrderedFrom i (scanBalancedFrom accept cs i) ∧
     (∀ s e, (s, e) ∈ scanBalancedFrom accept cs i →

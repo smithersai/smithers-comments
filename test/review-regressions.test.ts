@@ -85,6 +85,16 @@ describe("agent replies", () => {
     expect(Agent.parseAgentReply(request, reply)).toEqual({ ok: true, diagnostics: [] })
   })
 
+  it("recovers a verdict inside rejected balanced objects at every tested depth", () => {
+    const suggestedBody = JSON.stringify({ text: "a } brace and a { brace" })
+    const verdict = { ok: true, diagnostics: [], suggestedBody }
+    for (let depth = 1; depth <= 32; depth++) {
+      const nested = "{invalid ".repeat(depth) + JSON.stringify(verdict) + "}".repeat(depth)
+      const reply = "earlier {\"ok\":false} then " + nested + " followed by {\"example\":1}"
+      expect(Agent.parseAgentReply(request, reply)).toEqual(verdict)
+    }
+  })
+
   it("decodes a character split across stdout chunks", async () => {
     const script = [
       "const body = 'caf' + String.fromCharCode(233)",
