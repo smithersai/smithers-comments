@@ -259,7 +259,7 @@ export const extractSymbols = (
 ): ReadonlyArray<SymbolInfo> => {
   const java = language === "c-style" && filePath?.toLowerCase().endsWith(".java") === true
   const lines = linesOf(maskComments(source, language, java))
-  const masked = language === "c-style" ? lines.join("\n") : ""
+  const masked = language === "c-style" || language === "hash" ? lines.join("\n") : ""
   const symbols: Array<SymbolInfo> = []
   let offset = 0
 
@@ -270,9 +270,9 @@ export const extractSymbols = (
     const trimmed = line.trim()
     if (trimmed.length === 0) continue
     const lineNum = i + 1
+    const start = lineOffset + line.length - line.trimStart().length
 
     if (language === "c-style") {
-      const start = lineOffset + line.length - line.trimStart().length
       let m = /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:async\s+)?function\s*\*?\s+([A-Za-z_$][\w$]*)\s*(?=[(<])/
         .exec(trimmed)
       const rust = m === null
@@ -297,7 +297,7 @@ export const extractSymbols = (
         }
       }
       m =
-        /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:pub(?:\([^)]*\))?\s+)?(?:class|interface|type|enum|struct|trait|impl|contract|library)\s+([A-Za-z_$][\w$]*)/
+        /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:pub(?:\([^)]*\))?\s+)?(?:class|interface|type|(?:const\s+)?enum|struct|trait|impl|contract|library)\s+([A-Za-z_$][\w$]*)/
           .exec(trimmed)
       if (m) {
         symbols.push({ name: m[1]!, line: lineNum, params: [], callable: false, paramsComplete: true })
@@ -335,16 +335,17 @@ export const extractSymbols = (
         }
       }
     } else if (language === "hash") {
-      let m = /^(?:async\s+)?def\s+([A-Za-z_]\w*[?!]?)\s*(?=\([^)]*\))/.exec(trimmed)
+      let m = /^(?:async\s+)?def\s+([A-Za-z_]\w*[?!]?)\s*(?=\()/.exec(trimmed)
       if (m) {
-        const signature = trimmed.slice(m[0].length, m[0].length + SIGNATURE_SCAN_LIMIT)
+        const opening = start + m[0].length
+        const signature = masked.slice(opening, opening + SIGNATURE_SCAN_LIMIT)
         const symbol = callableSymbol(m[1]!, lineNum, signature, "function", "other")
         if (symbol !== undefined) {
           symbols.push(symbol)
           continue
         }
       }
-      m = /^(?:class|module)\s+([A-Za-z_][\w:]*)/.exec(trimmed)
+      m = /^(?:class|module)\s+([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)/.exec(trimmed)
       if (m) {
         symbols.push({ name: m[1]!, line: lineNum, params: [], callable: false, paramsComplete: true })
         continue
@@ -400,8 +401,19 @@ export const computeCodeHash = (codeRegion: string): string => {
 const NEXT_DECL_RE =
   /^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:pub(?:\([^)]*\))?\s+)?(?:function|class|interface|type|enum|struct|trait|impl|def|fn|func|const|let)\b/
 
+const UNKNOWN_LANGUAGE_COMMENT_RE = /^(?:\/\/|#|--)/
+
+/** Line-comment prefix for each language family; the same characters can start code in another family. */
+const LINE_COMMENT_RE: Readonly<Record<LanguageFamily, RegExp | undefined>> = {
+  "c-style": /^\/\//,
+  hash: /^#/,
+  dash: /^--/,
+  markup: undefined
+}
+
 /**
  * Extracts up to 5 non-empty lines starting at `line`, stopping at the next independent declaration.
+ * Skips line comments of `language`, or any known line-comment prefix when `language` is omitted.
  *
  * @since 1.0.0
  * @category anchors
@@ -409,19 +421,21 @@ const NEXT_DECL_RE =
 export const extractCodeRegionFromLines = (
   lines: ReadonlyArray<string>,
   line: number,
-  placement: Placement
+  placement: Placement,
+  language?: LanguageFamily
 ): string => {
   if (lines.length === 0) return ""
   const clamped = Math.max(1, Math.min(line, lines.length))
   const startIdx = clamped - 1
   if (placement === "inline") return lines[startIdx] ?? ""
 
+  const lineComment = language === undefined ? UNKNOWN_LANGUAGE_COMMENT_RE : LINE_COMMENT_RE[language]
   const region: Array<string> = []
   for (let i = startIdx; i < lines.length && region.length < 5; i++) {
     const text = lines[i]!
     const trimmed = text.trim()
     if (trimmed.length === 0) continue
-    if (i > startIdx && /^(?:\/\/|#|--)/.test(trimmed)) continue
+    if (i > startIdx && lineComment?.test(trimmed)) continue
     if (i > startIdx && NEXT_DECL_RE.test(text)) break
     region.push(text)
   }
@@ -434,8 +448,12 @@ export const extractCodeRegionFromLines = (
  * @since 1.0.0
  * @category anchors
  */
-export const extractCodeRegion = (source: string, line: number, placement: Placement): string =>
-  extractCodeRegionFromLines(linesOf(source), line, placement)
+export const extractCodeRegion = (
+  source: string,
+  line: number,
+  placement: Placement,
+  language?: LanguageFamily
+): string => extractCodeRegionFromLines(linesOf(source), line, placement, language)
 
 /**
  * Pre-indexed view of one source file so projecting N comments avoids re-lexing or re-scanning N times.
@@ -464,9 +482,16 @@ export const indexSource = (source: string, language: LanguageFamily, filePath?:
   const symbols = extractSymbols(source, language, filePath)
   const symbolsByName = new Map<string, Array<number>>()
   for (const s of symbols) {
-    const list = symbolsByName.get(s.name)
-    if (list) list.push(s.line)
-    else symbolsByName.set(s.name, [s.line])
+    const record = (name: string) => {
+      const list = symbolsByName.get(name)
+      if (list) list.push(s.line)
+      else symbolsByName.set(name, [s.line])
+    }
+    record(s.name)
+    // Older Python sidecars included the colon in "class Name:" anchors. Keep those lookup keys only.
+    if (language === "hash" && !s.callable && /^\s*class\s+\w+:(?!:)/.test(lines[s.line - 1]!)) {
+      record(s.name + ":")
+    }
   }
 
   let beforeIdx = 0
@@ -576,7 +601,7 @@ export const resolveAnchorIndexed = (
     resolvedLine = picked.line
   }
 
-  const codeRegion = extractCodeRegionFromLines(index.lines, resolvedLine, placement)
+  const codeRegion = extractCodeRegionFromLines(index.lines, resolvedLine, placement, index.language)
   return {
     ok: true,
     anchor: { line: resolvedLine, codeRegion, codeHash: computeCodeHash(codeRegion) }
@@ -617,6 +642,32 @@ export const resolveAnchor = (
       : Effect.fail(new AnchorError({ reason: res.reason, message: res.message }))
   })
 
+/** Matches a line holding only a decorator or annotation, allowing one level of nested parentheses. */
+const DECORATOR_LINE_RE = /^\s*@[\w$.]+(?:\([^()]*(?:\([^()]*\)[^()]*)*\))?\s*$/
+
+/** Lines skipped when looking for the code below a comment. Rust attributes lead to their declaration. */
+const NON_CODE_LINE_RE: Readonly<Record<LanguageFamily, RegExp>> = {
+  "c-style": /^(?:\/\/|#!?\[)/,
+  hash: /^#/,
+  dash: /^--/,
+  markup: /^<!--/
+}
+
+/** Advances past blank lines, comments, and Rust attributes to the first code line at or after `from`. */
+const nextCodeLine = (index: SourceIndex, from: number): number => {
+  const hasBlockComments = index.language === "c-style" || index.language === "dash"
+  let line = from
+  let inBlock = false
+  while (line < index.lines.length) {
+    const text = index.lines[line - 1]!.trim()
+    if (inBlock) inBlock = !text.includes("*/")
+    else if (hasBlockComments && text.startsWith("/*")) inBlock = !text.includes("*/", 2)
+    else if (text !== "" && !NON_CODE_LINE_RE[index.language].test(text)) break
+    line++
+  }
+  return line
+}
+
 /**
  * Infers the best symbol, pattern, line, or file anchor using a prebuilt SourceIndex.
  *
@@ -628,23 +679,19 @@ export const inferAnchorIndexed = (
   comment: LexedComment
 ): { readonly anchor: AnchorSpec; readonly line: number; readonly placement: Placement; readonly codeHash: string } => {
   const placement: Placement = comment.isInline ? "inline" : "before"
-  let targetLine = Math.max(1, Math.min(comment.anchorLine, index.lines.length))
-
-  if (!comment.isInline) {
-    while (
-      targetLine < index.lines.length &&
-      (index.lines[targetLine - 1]!.trim() === "" ||
-        /^\s*(?:\/\/|\/\*|\*|#|--|<!--)/.test(index.lines[targetLine - 1]!))
-    ) {
-      targetLine++
-    }
-  }
+  const anchorLine = Math.max(1, Math.min(comment.anchorLine, index.lines.length))
+  const targetLine = comment.isInline ? anchorLine : nextCodeLine(index, anchorLine)
 
   const nearSymbol = index.symbols.find((s) => s.line === targetLine) ??
-    (!comment.isInline ? index.symbols.find((s) => s.line >= targetLine && s.line <= targetLine + 2) : undefined)
+    (!comment.isInline
+      ? index.symbols.find((s) =>
+        s.line > targetLine && s.line <= targetLine + 2 &&
+        index.lines.slice(targetLine - 1, s.line - 1).every((l) => DECORATOR_LINE_RE.test(l))
+      )
+      : undefined)
 
   if (nearSymbol !== undefined) {
-    const region = extractCodeRegionFromLines(index.lines, nearSymbol.line, placement)
+    const region = extractCodeRegionFromLines(index.lines, nearSymbol.line, placement, index.language)
     return {
       anchor: { kind: "symbol", symbol: nearSymbol.name },
       line: nearSymbol.line,
@@ -661,7 +708,7 @@ export const inferAnchorIndexed = (
       if (count > 1) break
     }
     if (count === 1) {
-      const region = extractCodeRegionFromLines(index.lines, targetLine, placement)
+      const region = extractCodeRegionFromLines(index.lines, targetLine, placement, index.language)
       return {
         anchor: { kind: "pattern", pattern: lineText },
         line: targetLine,
@@ -671,7 +718,7 @@ export const inferAnchorIndexed = (
     }
   }
 
-  const region = extractCodeRegionFromLines(index.lines, targetLine, placement)
+  const region = extractCodeRegionFromLines(index.lines, targetLine, placement, index.language)
   return {
     anchor: { kind: "line", line: targetLine },
     line: targetLine,

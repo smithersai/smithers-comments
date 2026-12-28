@@ -72,6 +72,31 @@ describe("`#` in text that is not a comment", () => {
     expect(result.cleanCode.replace(/\s+/g, " ")).toBe(source.replace(/# REAL/g, "").replace(/\s+/g, " "))
   })
 
+  it("keeps the BOM and the complete quoted first YAML key", () => {
+    const source = "\uFEFF\"a # kept\": value # REAL\n"
+    const result = Extract.extractFile(source, "a.yaml", Config.defaultConfig)
+    expect(result.cleanCode).toBe("\uFEFF\"a # kept\": value\n")
+    expect(result.sidecar?.entries.map((entry) => entry.body)).toEqual(["REAL"])
+  })
+
+  it.each(
+    [
+      ["unquoted", ["cat <<EOF", "prefix\\", "EOF", "# kept", "EOF"]],
+      ["split terminator", ["cat <<EOF", "# kept", "EO\\", "F"]],
+      ["even backslashes", ["cat <<EOF", "prefix\\\\", "EOF"]],
+      ["quoted", ["cat <<'EOF'", "prefix\\", "EOF"]],
+      ["partially quoted", ["cat <<E\"O\"F", "prefix\\", "EOF"]],
+      ["escaped delimiter", ["cat <<\\EOF", "prefix\\", "EOF"]],
+      ["continued delimiter", ["cat <<EO\\", "F", "EO", "# kept", "EOF"]],
+      ["tab stripping", ["cat <<-EOF", "\tprefix\\", "\tEOF", "# kept", "\tEOF"]]
+    ] as const
+  )("keeps heredoc bytes with %s", (_name, lines) => {
+    const body = lines.join("\n")
+    const result = Extract.extractFile(body + "\necho done # REAL\n", "a.bash", Config.defaultConfig)
+    expect(result.cleanCode).toBe(body + "\necho done\n")
+    expect(result.sidecar?.entries.map((entry) => entry.body)).toEqual(["REAL"])
+  })
+
   it("extract keeps everything after a shell quote that never closes", () => {
     const source = "a=1 # real\necho \"$(b # doubtful\n"
     expect(Extract.extractFile(source, "a.sh", Config.defaultConfig).cleanCode).toBe("a=1\necho \"$(b # doubtful\n")

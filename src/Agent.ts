@@ -341,6 +341,10 @@ const scanBalancedJsonObjects = (text: string): Array<unknown> => {
   return candidates
 }
 
+const hasVerdict = (value: unknown): boolean =>
+  typeof value === "object" && value !== null &&
+  typeof (value as { readonly ok?: unknown }).ok === "boolean"
+
 const extractJsonCandidate = (reply: string): unknown => {
   const trimmed = reply.trim()
   if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
@@ -355,7 +359,8 @@ const extractJsonCandidate = (reply: string): unknown => {
     const block = fencedMatches[i]?.[1]?.trim()
     if (!block) continue
     try {
-      return JSON.parse(block)
+      const candidate: unknown = JSON.parse(block)
+      if (hasVerdict(candidate)) return candidate
     } catch {
       // Try earlier fence or balanced brace scan
     }
@@ -363,13 +368,7 @@ const extractJsonCandidate = (reply: string): unknown => {
   const candidates = scanBalancedJsonObjects(reply)
   for (let i = candidates.length - 1; i >= 0; i--) {
     const candidate = candidates[i]
-    if (
-      typeof candidate === "object" &&
-      candidate !== null &&
-      typeof (candidate as { readonly ok?: unknown }).ok === "boolean"
-    ) {
-      return candidate
-    }
+    if (hasVerdict(candidate)) return candidate
   }
   return candidates[candidates.length - 1]
 }
@@ -433,11 +432,14 @@ const runAgentCommand = (options: CommandAgentOptions, prompt: string): Effect.E
       finish(Effect.fail(new AgentError({ message: `Agent command timed out after ${options.timeoutMs ?? 60_000}ms` })))
     }, options.timeoutMs ?? 60_000)
 
-    child.stdout.on("data", (chunk: Buffer) => {
-      stdout += chunk.toString("utf8")
+    // Decode through the stream so a character split across chunks stays intact.
+    child.stdout.setEncoding("utf8")
+    child.stderr.setEncoding("utf8")
+    child.stdout.on("data", (chunk: string) => {
+      stdout += chunk
     })
-    child.stderr.on("data", (chunk: Buffer) => {
-      stderr += chunk.toString("utf8")
+    child.stderr.on("data", (chunk: string) => {
+      stderr += chunk
     })
     child.on("error", (err) => {
       finish(Effect.fail(new AgentError({ message: `Agent command failed to start: ${err.message}` })))

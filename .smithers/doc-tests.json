@@ -1,0 +1,10 @@
+{
+  "README.md": [
+    "test/documented-commands.test.ts",
+    "test/cli-repository.test.ts"
+  ],
+  "docs/getting-started/quickstart.md": [
+    "test/documented-commands.test.ts",
+    "test/cli-repository.test.ts"
+  ]
+}

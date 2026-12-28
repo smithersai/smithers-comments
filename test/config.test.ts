@@ -16,6 +16,9 @@ describe("Config", () => {
         expect(loaded.config.mode).toBe("inline")
         expect(loaded.config.commentsDir).toBe(".comments")
         expect(loaded.config.preservePragmas).toBe(true)
+        expect(loaded.config.extraPragmaPatterns).toEqual([])
+        expect(loaded.config.checkRefs).toBe(true)
+        expect(loaded.config.checkJSDocParams).toBe(true)
         expect(loaded.config.strictExternal).toBe(true)
         expect(loaded.config.agent).toBe("heuristic")
       } finally {
@@ -52,6 +55,17 @@ describe("Config", () => {
       for (const payload of badPayloads) {
         const exit = yield* Effect.exit(Config.parseConfig(payload))
         expect(Exit.isFailure(exit)).toBe(true)
+      }
+    }))
+})
+
+describe("Config root shape", () => {
+  it.effect("rejects valid JSON whose root is not an object", () =>
+    Effect.gen(function*() {
+      for (const root of [null, [], 42, "text"]) {
+        const error = yield* Effect.flip(Config.parseConfig(JSON.stringify(root)))
+        expect(error).toBeInstanceOf(Config.ConfigError)
+        expect(error.message).toBe("Configuration root must be a JSON object")
       }
     }))
 })

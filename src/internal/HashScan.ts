@@ -65,7 +65,8 @@ const scanYaml = (source: string): Spans => {
   let flow = 0
   let plain = false
   let atNode = true
-  let i = 0
+  // The BOM is outside the first YAML node. Keep offsets relative to the original source.
+  let i = source.startsWith("\uFEFF") ? 1 : 0
   while (i < source.length) {
     const lineStart = i
     while (source[i] === " ") i++
@@ -145,23 +146,38 @@ interface ShellFrame {
   depth: number
 }
 
+interface Heredoc {
+  readonly tag: string
+  readonly tabs: boolean
+  readonly quoted: boolean
+  readonly end: number
+}
+
 const SHELL_HEREDOC = /<<(-?)[ \t]*/y
 
 // Heredoc words concatenate quoted and unquoted parts. A backslash inside single quotes
 // is literal. In double quotes it only escapes a small set of shell characters.
-const heredocAt = (source: string, at: number): { tag: string; tabs: boolean; end: number } | undefined => {
+const heredocAt = (source: string, at: number): Heredoc | undefined => {
   const prefix = matchAt(SHELL_HEREDOC, source, at)
   if (prefix === null) return undefined
   const start = at + prefix[0].length
   let i = start
   let quote = ""
   let tag = ""
+  let quoted = false
   while (i < source.length && !isEol(source[i])) {
     const ch = source[i]!
     if (quote === "" && (isBlank(ch) || ";&|<>()`".includes(ch))) break
     if (ch === quote) quote = ""
-    else if (quote === "" && (ch === "'" || ch === "\"")) quote = ch
-    else if (ch === "\\" && quote !== "'" && i + 1 < source.length && !isEol(source[i + 1])) {
+    else if (quote === "" && (ch === "'" || ch === "\"")) {
+      quoted = true
+      quote = ch
+    } else if (ch === "\\" && quote !== "'" && i + 1 < source.length) {
+      if (isEol(source[i + 1])) {
+        i = nextLine(source, i + 1)
+        continue
+      }
+      quoted = true
       const escaped = source[++i]!
       if (quote === "\"" && !"$`\"\\".includes(escaped)) tag += "\\"
       tag += escaped
@@ -169,7 +185,31 @@ const heredocAt = (source: string, at: number): { tag: string; tabs: boolean; en
     i++
   }
   if (i === start || quote !== "") return undefined
-  return { tag, tabs: prefix[1] === "-", end: i }
+  return { tag, tabs: prefix[1] === "-", quoted, end: i }
+}
+
+// Unquoted heredocs join escaped newlines before checking the delimiter. An even
+// run of backslashes escapes itself and leaves the newline intact.
+const skipHeredoc = (source: string, from: number, { quoted, tabs, tag }: Heredoc): number => {
+  let i = from
+  let line = ""
+  while (i < source.length) {
+    const start = i
+    const end = lineEnd(source, i)
+    i = nextLine(source, end)
+    if (!quoted && end < source.length) {
+      let slash = end
+      while (slash > start && source[slash - 1] === "\\") slash--
+      if ((end - slash) % 2 === 1) {
+        line += source.slice(start, end - 1)
+        continue
+      }
+    }
+    line += source.slice(start, end)
+    if ((tabs ? line.replace(/^\t+/, "") : line) === tag) break
+    line = ""
+  }
+  return i
 }
 
 const SHELL_CASE = /case[ \t]+[^\r\n]*?[ \t]in(?=\s)/y
@@ -186,7 +226,7 @@ const opensShellComment = (source: string, at: number): boolean => {
 const scanShell = (source: string): Spans => {
   const spans: Spans = []
   const frames: Array<ShellFrame> = []
-  let heredocs: Array<{ readonly tag: string; readonly tabs: boolean }> = []
+  let heredocs: Array<Heredoc> = []
   let wordStart = true
   let i = 0
   const open = (kind: ShellFrame["kind"], close: string, length: number, depth = 0): void => {
@@ -225,14 +265,7 @@ const scanShell = (source: string): Spans => {
       i++
     } else if (isEol(ch)) {
       i = nextLine(source, i)
-      for (const { tabs, tag } of heredocs) {
-        let line: string | undefined
-        while (i < source.length && line !== tag) {
-          line = source.slice(i, lineEnd(source, i))
-          if (tabs) line = line.replace(/^\t+/, "")
-          i = nextLine(source, i)
-        }
-      }
+      for (const heredoc of heredocs) i = skipHeredoc(source, i, heredoc)
       heredocs = []
       wordStart = true
     } else if (ch === "#" && wordStart && opensShellComment(source, i)) {

@@ -43,7 +43,7 @@ interface VirtualFile {
      - `line` / `block` / `doc`: `-- <line>` per line (or trailing `-- <line>` for `inline`)
    - **Markup-family** (`.html`, `.xml`, `.svg`):
      - `line` / `block` / `doc`: `<!-- <text> -->`
-4. **Multiple comments on the same anchor**: Sorted deterministically by `(placementOrder, id)` where `before` comes above the line, `inline` appends to the end of the line (single-line comments only; multi-line `inline` comments fall back to `before` with a warning diagnostic), and `after` goes immediately below the line.
+4. **Multiple comments on the same anchor**: Sorted deterministically by `(placementOrder, id)` where `before` comes above the line, `inline` appends to the end of the line (single-line comments only; multi-line `inline` comments fall back to `before` with a warning diagnostic), and `after` goes immediately below the line. Digit runs in ids compare by value, so `retry-comment-2` precedes `retry-comment-10`.
 5. **Pragma preservation**: Leading shebang (`#!...`) and SPDX license lines stay at the top of the file; `file`-anchored `before` comments are inserted immediately below them.
 6. **Unresolved anchors**: If any anchor fails to resolve, projection fails with a typed `VirtualFileProjectionError` naming the file, comment ID, and failure reason (`dangling-anchor` or `ambiguous-anchor`), unless `onUnresolved: "skip"` is explicitly passed.
 
