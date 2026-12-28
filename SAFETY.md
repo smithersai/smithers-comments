@@ -18,11 +18,12 @@ only. Hashes detect source drift without proving equivalence to TypeScript.
 [TEST] src/Extract.ts 7ded77899834f695d3d6801b84feb0de1dbdd72b00629609957efdaf62bda727 test/e2e.test.ts Preserve pragmas when removing spans and exporting sidecars.
 [TEST] src/Flows.ts 447cc72c527507ffad37bff94bafc33c2579d04207e90034d092330ec6e578a5 test/workflow-cache.test.ts Reuse verdicts only for matching inputs. Flush after validation.
 [FUZZ] src/Lexer.ts 5f018c312bccd2aea8a32f59eed9a4d531d7f0528d50650c5f06d390b9e79fa4 test/fuzz.test.ts Bound cursor progress on malformed delimiters. NUL signals binary input.
-[FUZZ] src/Sidecar.ts f5895c043bcea3e04dd68e494e72cc2191c6d3bc2a0bfc9707929b67a60111c8 test/fuzz.test.ts Parse untrusted sections without evaluating their contents.
+[FUZZ] src/Sidecar.ts 2b913b4728932b00c7f6dda6ec491d47a7e12e981e3d47b24d57942249f15b58 test/fuzz.test.ts Parse untrusted sections without evaluating their contents.
 [ARG] src/Targets.ts 286af1fb46101852f982fb523fa3733031a2f106ae905aed789959d1138b09f5 src/Flows.ts Target options are trusted build declarations delegating execution to flows.
 [TEST] src/Validator.ts 3b08738fa5eef45f943bc877cded090826f56016374d238b43a08015899c5712 test/properties.test.ts Keep structural findings local to the matching comment and symbol.
-[FV] src/VirtualFile.ts 0ba5f9d5ffbef72b968c334786b04fead340ea67eb3f8b2a371e18aeb6efa16b formal/Projection.lean Inclusive ranges count emitted lines. Materialization additionally relies on confined paths.
+[FV] src/VirtualFile.ts d485f728c5ba64d63cf4fc4bbd14a20d6cd6d7c89a790d2fdb1d4b0ccda9b36e formal/Projection.lean Inclusive ranges count emitted lines. Materialization additionally relies on confined paths.
 [ARG] src/index.ts 187b1494e609ea60e6aac449354a71e4b441c447baa4139682c536e7ed37c1f1 src/index.ts Static re-exports delegate runtime effects to the audited modules.
+[TEST] src/internal/CommentOrder.ts 5c7bcbf7c3824ef2a1b66e14d177ac0969eb26e56684cba27be71deebfab8ca8 test/comment-order.test.ts Pure total order over untrusted ids. Compares digit runs as text without number parsing.
 [TEST] src/internal/DocTags.ts 197d156b51641d01f40b2803084922c0765c7b76d4086c630579649284e84214 test/doc-tags.test.ts Rename only the parsed root. Split path and symbol before repository probes.
 [FV] src/internal/FsSafe.ts ee2c640e76624429aac40293327ea17f3dcae0d79971cdec61df2f9024aa70d0 formal/CommentsFormal.lean Lexical traversal exclusion precedes lstat checks and sibling temporary writes.
 [TEST] src/internal/JsRegex.ts bb1bdc77dcfad08572d3c8c119161b6cf866c51f73e883872ea01e78ff878867 test/e2e.test.ts Skip literal delimiters without consuming the next parameter or scanning past a newline.

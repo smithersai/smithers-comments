@@ -7,7 +7,8 @@
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import type { AnchorSpec, Placement } from "./Anchor.ts"
-import { compare, posix, safeRelative } from "./internal/FsSafe.ts"
+import { compareIds } from "./internal/CommentOrder.ts"
+import { posix, safeRelative } from "./internal/FsSafe.ts"
 import type { CommentStyle } from "./Lexer.ts"
 
 export type { Placement } from "./Anchor.ts"
@@ -229,7 +230,7 @@ export const parseSidecar = (
 const PLACEMENT_ORDER: Record<Placement, number> = { before: 0, inline: 1, after: 2 }
 
 /**
- * Orders entries canonically by (resolvedLine, placementOrder, id).
+ * Orders entries canonically by (resolvedLine, placementOrder, id), comparing digit runs in ids by value.
  *
  * @since 1.0.0
  * @category sidecar
@@ -243,7 +244,7 @@ export const sortEntries = (
     if (lineDiff !== 0) return lineDiff
     const pDiff = PLACEMENT_ORDER[a.placement] - PLACEMENT_ORDER[b.placement]
     if (pDiff !== 0) return pDiff
-    return compare(a.id, b.id)
+    return compareIds(a.id, b.id)
   })
 
 /**

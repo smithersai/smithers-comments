@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import * as Fs from "node:fs/promises"
 import { indexSource, resolveAnchorIndexed } from "./Anchor.ts"
+import { compareIds } from "./internal/CommentOrder.ts"
 import {
   atomicWrite,
   compare,
@@ -217,7 +218,7 @@ export const projectFileSync = (
     bucket.sort((a, b) => {
       const af = a.anchor.kind === "file" ? 0 : 1
       const bf = b.anchor.kind === "file" ? 0 : 1
-      return af - bf || compare(a.id, b.id)
+      return af - bf || compareIds(a.id, b.id)
     })
   }
 
