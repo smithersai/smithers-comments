@@ -11,7 +11,7 @@ only. Hashes detect source drift without proving equivalence to TypeScript.
 ```text
 [TEST] bin/smithers-comments.mjs 5d6a097c50e2957fbce2ceadafe04cc7f7ad9636b0766daec51a14cbb7652481 test/e2e.test.ts Selects local or packaged CLI and sanitizes fatal stderr.
 [FUZZ] src/Agent.ts df2fd1d0abe26f54ac90b2eb9d21c913aba4fb60b414dbe0237ca7f4a15cbdc6 test/fuzz.test.ts Treat configured shell commands as trusted. Parse replies as untrusted balanced JSON.
-[TEST] src/Anchor.ts 9b22e5643748d7ecb6f1ad1ba6e57eecdcb2e95b1d1ee0a50c0858c4fdbd7703 test/anchor.test.ts Resolve duplicate patterns deterministically and cap nested signature scans at 8,192 characters.
+[TEST] src/Anchor.ts 773815350adecd0712d19f95b528ada73f819765dd8969709737ebe658ce2843 test/anchor.test.ts Keep Python class names distinct from legacy sidecar keys, resolve duplicate patterns deterministically and cap nested signature scans at 8,192 characters.
 [TEST] src/Cache.ts 6bce531db42c3fce75df01474afeeddac333920846112dcfcde0c92776819126 test/workflow-cache.test.ts Validate persisted verdicts and use a null prototype before atomic replacement.
 [TEST] src/Cli.ts ded79087910e74c7ac3d9ec049a161b57f1be85640a02f528253085ad1afc018 test/security-and-cli.test.ts Keep user paths and command options separate from diagnostic output.
 [TEST] src/Config.ts f6ade098d4d6e5842f32b9529cbe365c5b3fe2e9853e3aee1cf7beefb9086786 test/config.test.ts Reject invalid repository settings before enabling write modes.

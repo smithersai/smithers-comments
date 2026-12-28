@@ -345,7 +345,7 @@ export const extractSymbols = (
           continue
         }
       }
-      m = /^(?:class|module)\s+([A-Za-z_][\w:]*)/.exec(trimmed)
+      m = /^(?:class|module)\s+([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)/.exec(trimmed)
       if (m) {
         symbols.push({ name: m[1]!, line: lineNum, params: [], callable: false, paramsComplete: true })
         continue
@@ -482,9 +482,16 @@ export const indexSource = (source: string, language: LanguageFamily, filePath?:
   const symbols = extractSymbols(source, language, filePath)
   const symbolsByName = new Map<string, Array<number>>()
   for (const s of symbols) {
-    const list = symbolsByName.get(s.name)
-    if (list) list.push(s.line)
-    else symbolsByName.set(s.name, [s.line])
+    const record = (name: string) => {
+      const list = symbolsByName.get(name)
+      if (list) list.push(s.line)
+      else symbolsByName.set(name, [s.line])
+    }
+    record(s.name)
+    // Older Python sidecars included the colon in "class Name:" anchors. Keep those lookup keys only.
+    if (language === "hash" && !s.callable && /^\s*class\s+\w+:(?!:)/.test(lines[s.line - 1]!)) {
+      record(s.name + ":")
+    }
   }
 
   let beforeIdx = 0
