@@ -135,7 +135,7 @@ Real `@smthrs/flows` (`Action.make`, `Flow.make`, `Interpreter.layer`) durable w
 - `Flows.RenderVirtualFlow` — Smithers `Flow` projecting a `VirtualFileTree`.
 - `Flows.makeFlowLayer(...)` — registers all comment flows and action implementations into a Smithers `Interpreter.layer`.
 - `Flows.discoverSources(cwd, config, explicitPaths?)` — discovers repository source files matching `include`/`exclude` globs.
-- `Flows.runCheckRepository(options)` — runs the full check workflow across a repository, returning `CheckReport`.
+- `Flows.runCheckRepository(options)` — runs the full check workflow across a repository, returning `CheckReport`. A rejected comment fails the run whether its verdict is new or cached. If the validator sent no error, the report adds a `stale-comment` error.
 - `Flows.runFixRepository(options)` — runs the full fix workflow across a repository, returning `FixReport`.
 - `Flows.runExtractRepository(options)` — extracts inline comments to external sidecars, returning `ExtractReport`.
 - `Flows.runRenderRepository(options)` — projects (and optionally materializes) virtual files, returning `RenderReport`.

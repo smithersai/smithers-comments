@@ -16,7 +16,7 @@ only. Hashes detect source drift without proving equivalence to TypeScript.
 [TEST] src/Cli.ts 20eba2bfa3f7d15c90f44d653551a3e062fb675d62b58aaff66186319dc76ed6 test/cli-repository.test.ts Render help returns before loading configuration or writing files. Conflicting destinations fail before rendering. Cache warnings use injected stderr and preserve JSON stdout (test/cli-cache-warnings.test.ts).
 [TEST] src/Config.ts f6ade098d4d6e5842f32b9529cbe365c5b3fe2e9853e3aee1cf7beefb9086786 test/config.test.ts Reject invalid repository settings before enabling write modes.
 [TEST] src/Extract.ts 7ded77899834f695d3d6801b84feb0de1dbdd72b00629609957efdaf62bda727 test/e2e.test.ts Preserve pragmas when removing spans and exporting sidecars.
-[TEST] src/Flows.ts 447cc72c527507ffad37bff94bafc33c2579d04207e90034d092330ec6e578a5 test/workflow-cache.test.ts Reuse verdicts only for matching inputs. Flush after validation.
+[TEST] src/Flows.ts 372fec5e96c6c98901ae2f3be4d035d92d9bdacaea88fa00aa7563c012196dca test/workflow-cache.test.ts Reuse verdicts only for matching inputs. Report rejections identically on hits and misses. Flush after validation.
 [FUZZ] src/Lexer.ts a21354f0e458d6981738183ca1d5b53f707d749c0530c7e7619f693b24608022 test/fuzz.test.ts Bound cursor progress on malformed delimiters. NUL signals binary input.
 [FUZZ] src/Sidecar.ts 2b913b4728932b00c7f6dda6ec491d47a7e12e981e3d47b24d57942249f15b58 test/fuzz.test.ts Parse untrusted sections without evaluating their contents.
 [ARG] src/Targets.ts 286af1fb46101852f982fb523fa3733031a2f106ae905aed789959d1138b09f5 src/Flows.ts Target options are trusted build declarations delegating execution to flows.
@@ -29,5 +29,5 @@ only. Hashes detect source drift without proving equivalence to TypeScript.
 [TEST] src/internal/HashScan.ts 442b588d0dc967837720191c7c6489eceacd71ba234852a0c0832f1ec3c96ff7 test/hash-dialects.test.ts Keep every ambiguous hash in the source because extraction deletes reported spans.
 [TEST] src/internal/JsRegex.ts bb1bdc77dcfad08572d3c8c119161b6cf866c51f73e883872ea01e78ff878867 test/e2e.test.ts Skip literal delimiters without consuming the next parameter or scanning past a newline.
 [TEST] src/internal/Repair.ts 6e09ecf60b21d78c5334d060148f4779910d674a2fb7d26c2129bfcf3deebeca test/e2e.test.ts Apply edits against original offsets to avoid shifting later spans.
-[TEST] src/internal/Repository.ts 6f81336802e0f45346fc9b600d81db4c48838f4a046b58cf93770c5a12cd0d23 test/security-and-cli.test.ts Reject symbolic links and parent paths before file access.
+[TEST] src/internal/Repository.ts 2a5fc5395c46989a83865c4a4eb0663926bd1ae829ad79cd76c423626e2fc1dd test/security-and-cli.test.ts Reject symbolic links and parent paths. Remove only rendered sidecars.
 ```
