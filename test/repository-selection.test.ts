@@ -62,6 +62,26 @@ describe("sources that are not valid UTF-8", () => {
   const latin1 = (text: string): Buffer => Buffer.from(text, "latin1")
   const literal = "const s = \"caf\xE9\"\n"
 
+  it("preserves a literal replacement character and a sibling with a shared prefix", () => {
+    const valid = "const label = \"\uFFFD\"\n"
+    const sibling = sidecar("src-old/a.ts", "Unselected.")
+    return withRepo({
+      "src/a.ts": valid,
+      ".comments/src/a.ts.md": sidecar("src/a.ts", "Selected."),
+      "src-old/a.ts": latin1(literal),
+      ".comments/src-old/a.ts.md": sibling
+    }, async (root) => {
+      const run = await cli(root, "render", "src", "--in-place", "--remove-sidecars")
+      expect(run.code, run.stderr).toBe(0)
+      const rendered = await Fs.readFile(Path.join(root, "src/a.ts"), "utf8")
+      expect(rendered).toContain("Selected.")
+      expect(rendered).toContain(valid)
+      await expect(Fs.access(Path.join(root, ".comments/src/a.ts.md"))).rejects.toThrow()
+      expect((await Fs.readFile(Path.join(root, "src-old/a.ts"))).equals(latin1(literal))).toBe(true)
+      expect(await Fs.readFile(Path.join(root, ".comments/src-old/a.ts.md"), "utf8")).toBe(sibling)
+    })
+  })
+
   it("refuses an in-place render before changing any file", () => {
     const files = {
       "src/a.ts": "run()\n",

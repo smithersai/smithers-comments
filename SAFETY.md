@@ -29,5 +29,5 @@ only. Hashes detect source drift without proving equivalence to TypeScript.
 [TEST] src/internal/HashScan.ts 442b588d0dc967837720191c7c6489eceacd71ba234852a0c0832f1ec3c96ff7 test/hash-dialects.test.ts Keep every ambiguous hash in the source because extraction deletes reported spans.
 [TEST] src/internal/JsRegex.ts bb1bdc77dcfad08572d3c8c119161b6cf866c51f73e883872ea01e78ff878867 test/e2e.test.ts Skip literal delimiters without consuming the next parameter or scanning past a newline.
 [TEST] src/internal/Repair.ts 6e09ecf60b21d78c5334d060148f4779910d674a2fb7d26c2129bfcf3deebeca test/e2e.test.ts Apply edits against original offsets to avoid shifting later spans.
-[TEST] src/internal/Repository.ts 2a5fc5395c46989a83865c4a4eb0663926bd1ae829ad79cd76c423626e2fc1dd test/security-and-cli.test.ts Reject symbolic links and parent paths. Remove only rendered sidecars.
+[TEST] src/internal/Repository.ts 2a5fc5395c46989a83865c4a4eb0663926bd1ae829ad79cd76c423626e2fc1dd test/security-and-cli.test.ts Reject symbolic links and parent paths. Check UTF-8 before rewriting and remove only rendered sidecars (test/repository-selection.test.ts).
 ```
