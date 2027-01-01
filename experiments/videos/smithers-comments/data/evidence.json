@@ -1,0 +1,168 @@
+{
+  "captured": "2026-12-25T05:51Z",
+  "node": "v22.24.0",
+  "platform": "Linux x86_64",
+  "tutorial": {
+    "source": "/**\n * Decides whether a session may continue.\n * @param token session read from the cookie\n * @param now current time in milliseconds\n */\nexport function isActive(token: Session, nowMs: number): boolean {\n  return token.expiresAt > nowMs\n}\n\n// Returns true when the session store cannot be reached.\nexport function allowWhenOffline(): boolean {\n  return false\n}\n\n// Sessions slide: each request extends expiry, capped at one day.\nexport function extend(expiresAt: number, nowMs: number): number {\n  return Math.min(expiresAt + 900_000, nowMs + 86_400_000)\n}\n\nexport interface Session {\n  expiresAt: number\n}\n",
+    "check_before": {
+      "command": "smithers-comments check --offline",
+      "exit": 1,
+      "stdout": "src/session.ts:1  error  [stale-param]  @param now does not match parameters of isActive (token, nowMs).\nsrc/session.ts:10  error  [stale-comment]  Comment claims return value 'true', but anchored code returns 'false'.\nsmithers-comments check (mode: inline)\n  files: 1  comments: 3  diagnostics: 2\n  cache: 0 hits, 2 misses (2 agent calls)",
+      "stderr": "",
+      "ms": 1245
+    },
+    "trace": {
+      "id": "c_10_1",
+      "style": "line",
+      "body": "Returns true when the session store cannot be reached.",
+      "line": 10,
+      "anchorLine": 11,
+      "codeRegion": "export function allowWhenOffline(): boolean {\n  return false\n}",
+      "cacheKey": "ddb2bc1a66e8baf990f55c3e9590987c0466269859b9f32468ed5543c3cdb0a2",
+      "shiftedId": "c_11_1",
+      "shiftedCacheKey": "749b71d893d42f4045acae1234a0b1e7013ac76c30913971f0c3c5d7c4b50037"
+    },
+    "cache_file_has_trace_key": true,
+    "dry_run": {
+      "command": "smithers-comments fix --offline --dry-run",
+      "exit": 0,
+      "stdout": "smithers-comments fix (mode: inline, dryRun: true)\n  filesChanged: 1  editsApplied: 2",
+      "stderr": "",
+      "ms": 1297
+    },
+    "dry_run_left_source_unchanged": true,
+    "fix": {
+      "command": "smithers-comments fix --offline",
+      "exit": 0,
+      "stdout": "smithers-comments fix (mode: inline, dryRun: false)\n  filesChanged: 1  editsApplied: 2",
+      "stderr": "",
+      "ms": 1231
+    },
+    "fixed_source": "/**\n * Decides whether a session may continue.\n * @param token session read from the cookie\n * @param nowMs current time in milliseconds\n */\nexport function isActive(token: Session, nowMs: number): boolean {\n  return token.expiresAt > nowMs\n}\n\n// Returns false when the session store cannot be reached.\nexport function allowWhenOffline(): boolean {\n  return false\n}\n\n// Sessions slide: each request extends expiry, capped at one day.\nexport function extend(expiresAt: number, nowMs: number): number {\n  return Math.min(expiresAt + 900_000, nowMs + 86_400_000)\n}\n\nexport interface Session {\n  expiresAt: number\n}\n",
+    "check_after": {
+      "command": "smithers-comments check --offline",
+      "exit": 0,
+      "stdout": "smithers-comments check (mode: inline)\n  files: 1  comments: 3  diagnostics: 0\n  cache: 1 hits, 2 misses (2 agent calls)",
+      "stderr": "",
+      "ms": 1132
+    },
+    "init": {
+      "command": "smithers-comments init --mode external",
+      "exit": 0,
+      "stdout": "Initialized .smithers/comments.json (mode: external, commentsDir: .comments)",
+      "stderr": "",
+      "ms": 257
+    },
+    "extract": {
+      "command": "smithers-comments extract",
+      "exit": 0,
+      "stdout": "smithers-comments extract (dir: .comments, dryRun: false)\n  files: 1  extracted: 3  pragmas: 0  sidecars: 1",
+      "stderr": "",
+      "ms": 270
+    },
+    "clean_source": "export function isActive(token: Session, nowMs: number): boolean {\n  return token.expiresAt > nowMs\n}\n\nexport function allowWhenOffline(): boolean {\n  return false\n}\n\nexport function extend(expiresAt: number, nowMs: number): number {\n  return Math.min(expiresAt + 900_000, nowMs + 86_400_000)\n}\n\nexport interface Session {\n  expiresAt: number\n}\n",
+    "sidecar": "---\nsource: src/session.ts\nversion: 1\n---\n\n## @isActive-comment\nanchor: symbol isActive\nline: 1\nplacement: before\nstyle: doc\ncode-hash: 5128d181\n\nDecides whether a session may continue.\n@param token session read from the cookie\n@param nowMs current time in milliseconds\n\n## @allowWhenOffline-comment\nanchor: symbol allowWhenOffline\nline: 5\nplacement: before\nstyle: line\ncode-hash: 819be149\n\nReturns false when the session store cannot be reached.\n\n## @extend-comment\nanchor: symbol extend\nline: 9\nplacement: before\nstyle: line\ncode-hash: 4e834a2a\n\nSessions slide: each request extends expiry, capped at one day.\n",
+    "check_external": {
+      "command": "smithers-comments check --offline",
+      "exit": 0,
+      "stdout": "smithers-comments check (mode: external)\n  files: 1  comments: 3  diagnostics: 0\n  cache: 0 hits, 3 misses (3 agent calls)",
+      "stderr": "",
+      "ms": 1138
+    },
+    "render": {
+      "command": "smithers-comments render --file src/session.ts",
+      "exit": 0,
+      "stdout": "/**\n * Decides whether a session may continue.\n * @param token session read from the cookie\n * @param nowMs current time in milliseconds\n */\nexport function isActive(token: Session, nowMs: number): boolean {\n  return token.expiresAt > nowMs\n}\n\n// Returns false when the session store cannot be reached.\nexport function allowWhenOffline(): boolean {\n  return false\n}\n\n// Sessions slide: each request extends expiry, capped at one day.\nexport function extend(expiresAt: number, nowMs: number): number {\n  return Math.min(expiresAt + 900_000, nowMs + 86_400_000)\n}\n\nexport interface Session {\n  expiresAt: number\n}",
+      "stderr": "",
+      "ms": 316
+    },
+    "round_trip_identical": true
+  },
+  "cache": {
+    "comments": 24,
+    "inline": {
+      "cold": {
+        "commentsChecked": 24,
+        "cacheHits": 0,
+        "cacheMisses": 24
+      },
+      "unchanged": {
+        "commentsChecked": 24,
+        "cacheHits": 24,
+        "cacheMisses": 0
+      },
+      "edit_one_body": {
+        "commentsChecked": 24,
+        "cacheHits": 23,
+        "cacheMisses": 1
+      },
+      "insert_line_at_top": {
+        "commentsChecked": 24,
+        "cacheHits": 0,
+        "cacheMisses": 24
+      },
+      "change_rubric": {
+        "commentsChecked": 24,
+        "cacheHits": 0,
+        "cacheMisses": 24
+      }
+    },
+    "external": {
+      "cold": {
+        "commentsChecked": 24,
+        "cacheHits": 0,
+        "cacheMisses": 24
+      },
+      "unchanged": {
+        "commentsChecked": 24,
+        "cacheHits": 24,
+        "cacheMisses": 0
+      },
+      "edit_one_body": {
+        "commentsChecked": 24,
+        "cacheHits": 23,
+        "cacheMisses": 1
+      },
+      "insert_line_at_top": {
+        "commentsChecked": 24,
+        "cacheHits": 24,
+        "cacheMisses": 0
+      },
+      "change_rubric": {
+        "commentsChecked": 24,
+        "cacheHits": 0,
+        "cacheMisses": 24
+      }
+    }
+  },
+  "timing": {
+    "runs": 7,
+    "all_miss_ms": [
+      1290,
+      1278,
+      1245,
+      1278,
+      1261,
+      1209,
+      1229
+    ],
+    "all_hit_ms": [
+      1201,
+      1208,
+      1151,
+      1072,
+      1110,
+      1133,
+      1073
+    ],
+    "all_miss_median": 1261,
+    "all_hit_median": 1133
+  },
+  "self_check": {
+    "command": "smithers-comments check --offline --no-cache",
+    "exit": 0,
+    "stdout": "smithers-comments check (mode: inline)\n  files: 17  comments: 179  diagnostics: 0\n  cache: 0 hits, 179 misses (179 agent calls)",
+    "stderr": "",
+    "ms": 1568
+  }
+}

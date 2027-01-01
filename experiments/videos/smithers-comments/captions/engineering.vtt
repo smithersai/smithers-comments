@@ -1,0 +1,73 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.920
+Follow one comment through check. First it is found, read and tested by fixed rules.
+
+2
+00:00:05.920 --> 00:00:10.030
+Then a cache decides whether slower judgement is needed.
+
+3
+00:00:10.380 --> 00:00:14.360
+The lexer scans the file and gives each comment an id.
+
+4
+00:00:14.360 --> 00:00:18.090
+Ours is on line 10, column 1, so its id is c_10_1.
+
+5
+00:00:18.440 --> 00:00:23.840
+Stage 1 collects up to five lines of code, stopping at the next declaration.
+
+6
+00:00:23.840 --> 00:00:28.530
+It then applies simple rules, such as mismatched parameter names.
+
+7
+00:00:28.880 --> 00:00:32.280
+Next, ten fields are hashed into a cache key.
+
+8
+00:00:32.280 --> 00:00:36.970
+They include the id, the text and the code. This is the real key.
+
+9
+00:00:37.320 --> 00:00:41.630
+With no stored verdict, the comment enters a Smithers flow.
+
+10
+00:00:41.630 --> 00:00:45.680
+The flow checks it and stores the answer for next time.
+
+11
+00:00:46.030 --> 00:00:51.180
+This run used the built-in rules. An agent command can take their place.
+
+12
+00:00:51.180 --> 00:00:56.650
+The rules see true against false, so check reports an error and exits with 1.
+
+13
+00:00:57.000 --> 00:01:02.660
+We measured the cache with 24 comments. One edited function costs one new check.
+
+14
+00:01:02.660 --> 00:01:09.250
+One new line at the top rechecks all 24 in inline mode, and none in external mode.
+
+15
+00:01:09.600 --> 00:01:15.070
+Inline ids contain the line number. Move the comment and its key changes too.
+
+16
+00:01:15.070 --> 00:01:19.960
+Sidecar comments are named after their function, so their keys hold.
+
+17
+00:01:20.310 --> 00:01:25.070
+Results stay correct either way. Offline, the extra work is small.
+
+18
+00:01:25.070 --> 00:01:29.180
+With an agent command, every miss is another agent call.

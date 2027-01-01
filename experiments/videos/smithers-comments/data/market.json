@@ -1,0 +1,158 @@
+{
+  "as_of": "2026-12-25",
+  "since": "2026-09-26",
+  "smithers-comments": {
+    "url": "https://registry.npmjs.org/smithers-comments",
+    "status": 404
+  },
+  "engine": {
+    "url": "https://registry.npmjs.org/@smthrs%2fflows",
+    "status": 200,
+    "about": "Barrel package re-exporting the whole @smthrs durable flow engine",
+    "tags": {
+      "latest": "1.0.0-rc.9",
+      "next": "1.0.0-rc.29",
+      "staging": "1.0.0-rc.29"
+    },
+    "releases": [
+      [
+        "2026-10-09",
+        "0.0.0-stage"
+      ],
+      [
+        "2026-10-09",
+        "1.0.0-rc.3"
+      ],
+      [
+        "2026-10-10",
+        "1.0.0-rc.4"
+      ],
+      [
+        "2026-10-13",
+        "1.0.0-rc.5"
+      ],
+      [
+        "2026-10-14",
+        "1.0.0-rc.6"
+      ],
+      [
+        "2026-10-14",
+        "1.0.0-rc.7"
+      ],
+      [
+        "2026-10-15",
+        "1.0.0-rc.8"
+      ],
+      [
+        "2026-10-15",
+        "1.0.0-rc.9"
+      ],
+      [
+        "2026-10-16",
+        "1.0.0-rc.12"
+      ],
+      [
+        "2026-10-18",
+        "1.0.0-rc.13"
+      ],
+      [
+        "2026-10-18",
+        "1.0.0-rc.14"
+      ],
+      [
+        "2026-10-18",
+        "1.0.0-rc.15"
+      ],
+      [
+        "2026-10-20",
+        "1.0.0-rc.16"
+      ],
+      [
+        "2026-11-19",
+        "1.0.0-rc.18"
+      ],
+      [
+        "2026-11-27",
+        "1.0.0-rc.23"
+      ],
+      [
+        "2026-12-18",
+        "1.0.0-rc.24"
+      ],
+      [
+        "2026-12-18",
+        "1.0.0-rc.25"
+      ],
+      [
+        "2026-12-18",
+        "1.0.0-rc.28"
+      ],
+      [
+        "2026-12-25",
+        "1.0.0-rc.29"
+      ]
+    ]
+  },
+  "tools": {
+    "eslint-plugin-jsdoc": {
+      "url": "https://registry.npmjs.org/eslint-plugin-jsdoc",
+      "status": 200,
+      "about": "JSDoc linting rules for ESLint.",
+      "tags": {
+        "latest": "65.10.0"
+      },
+      "in_window": 73,
+      "last": [
+        "2026-12-24",
+        "65.10.0"
+      ]
+    },
+    "eslint-plugin-tsdoc": {
+      "url": "https://registry.npmjs.org/eslint-plugin-tsdoc",
+      "status": 200,
+      "about": "An ESLint plugin that validates TypeScript doc comments",
+      "tags": {
+        "latest": "0.5.4"
+      },
+      "in_window": 1,
+      "last": [
+        "2026-09-29",
+        "0.5.4"
+      ]
+    },
+    "typedoc": {
+      "url": "https://registry.npmjs.org/typedoc",
+      "status": 200,
+      "about": "Create api documentation for TypeScript projects.",
+      "tags": {
+        "beta": "0.28.0-beta.2",
+        "latest": "0.28.20"
+      },
+      "in_window": 0,
+      "last": [
+        "2026-07-05",
+        "0.28.20"
+      ]
+    },
+    "pydoclint": {
+      "url": "https://pypi.org/pypi/pydoclint/json",
+      "status": 200,
+      "about": "A Python docstring linter that checks arguments, returns, yields, and raises sections",
+      "in_window": 6,
+      "last": [
+        "2026-12-24",
+        "0.12.1"
+      ]
+    },
+    "darglint": {
+      "url": "https://pypi.org/pypi/darglint/json",
+      "status": 200,
+      "about": "A utility for ensuring Google-style docstrings stay up to date with the source code.",
+      "in_window": 0,
+      "last": [
+        "2021-10-18",
+        "1.8.1"
+      ]
+    }
+  }
+}
